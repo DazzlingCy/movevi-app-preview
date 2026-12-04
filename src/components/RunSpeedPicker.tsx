@@ -9,6 +9,7 @@ interface StartProps {
   onConfirm: (speed: RunSpeed) => void;
   smartSpeedDescription?: string;
 }
+
 const quickSpeeds = [1, 2, 3, 4, 5, 6];
 
 function SpeedDialog({ title, drawer = false, onClose, children }: {
@@ -29,6 +30,7 @@ function SpeedDialog({ title, drawer = false, onClose, children }: {
     </Modal>
   );
 }
+
 export default function RunSpeedPicker({ onClose, onConfirm, smartSpeedDescription = '按路线节奏自动调速' }: StartProps) {
   const [mode, setMode] = useState<RunSpeed['mode']>('custom');
 

@@ -25,7 +25,7 @@ const numberFormat = new Intl.NumberFormat('zh-CN');
 const entryDate = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
 });
-const trackNames = { mileage: '累计运动里程', route: '路线完成' };
+const trackNames = { mileage: '今日运动里程', route: '路线完成' };
 const historyTabs = { history: '金币记录', cashHistory: '现金记录' } as const;
 const previewHistoryRowCount = 5;
 const coinHistoryExamples = [
@@ -117,7 +117,7 @@ function RewardHistory({ ledger, showCash, showExamples }: { ledger: CoinEntry[]
         : entry.kind === 'city-relay-reward' ? entry.teamId
           ? entry.reward === 'personal' ? '搭子跑个人完赛' : '搭子跑双人完赛'
           : entry.reward === 'personal' ? '拼城跑个人完赛' : '拼城跑小队达标'
-        : entry.kind === 'medal-draw' ? COIN_LOTTERY_NAME
+        : entry.kind === 'medal-draw' ? showCash ? '幸运大转盘中奖' : COIN_LOTTERY_NAME
         : entry.kind === 'cash-exchange' ? '金币兑换现金'
         : entry.kind === 'cash-withdrawal' ? '微信提现'
         : entry.kind === 'withdrawal' ? '模拟提现' : '演示余额',
@@ -384,7 +384,7 @@ export default function EventsTab({ rewards, onRun, onToast, onSelectMedalLotter
               <button className={styles.run} type="button" onClick={onRun}>去跑步</button>
             </header>
             <div className={styles.task}>
-              <div className={styles.taskHeading}><span data-theme="sand"><Footprints size={18} aria-hidden="true" /></span><h3>累计运动里程</h3><strong>{(rewards.today.meters / 1000).toLocaleString('zh-CN', { maximumFractionDigits: 3 })} <small>km</small></strong></div>
+              <div className={styles.taskHeading}><span data-theme="sand"><Footprints size={18} aria-hidden="true" /></span><h3>{trackNames.mileage}</h3><strong>{(rewards.today.meters / 1000).toLocaleString('zh-CN', { maximumFractionDigits: 3 })} <small>km</small></strong></div>
               <RewardMilestones tiers={MILEAGE_REWARDS} value={rewards.today.meters / 1000} track="mileage" starterClaimed={rewards.starterClaims.has('mileage')} replayStarter={rewards.replayStarterClaims} onClaim={() => void claimStarter('mileage')} />
             </div>
             <div className={styles.task}>

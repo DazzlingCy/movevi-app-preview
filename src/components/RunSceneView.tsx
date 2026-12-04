@@ -49,7 +49,7 @@ export default function RunSceneView({ selection, cityAccent, onSelect, onClose 
     >
       <div className={styles.panel}>
         <header className={styles.header}>
-          <h1 id="run-scene-title" ref={headingRef} tabIndex={-1}>跑步模式</h1>
+          <h1 id="run-scene-title" ref={headingRef} tabIndex={-1}>随时运动</h1>
         </header>
         <div className={styles.scroll}>
           <button className={styles.cityMode} type="button" aria-pressed={selection === null} aria-description="按城市浏览跑步路线" onClick={() => onSelect(null)}>
@@ -72,7 +72,7 @@ export default function RunSceneView({ selection, cityAccent, onSelect, onClose 
           </section>
         </div>
       </div>
-      <button className={styles.dismissArea} type="button" onClick={onClose} aria-label="收起跑步模式" />
+      <button className={styles.dismissArea} type="button" onClick={onClose} aria-label="收起随时运动" />
     </div>
   );
 }

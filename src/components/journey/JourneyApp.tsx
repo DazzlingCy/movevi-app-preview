@@ -43,8 +43,7 @@ import { createCarouselSettler, hasMeaningfulCarouselScroll } from '../../journe
 import { CityRunProgress, DailyGoalEditor, HomeSportStats, RunIcon, TodayExerciseSummary } from './HomeRunElements';
 import { useDailyExercise } from '../../journey/useDailyExercise';
 import { exerciseDay } from '../../journey/dailyExercise';
-import { isCoinRouteComplete, type CoinExerciseEvidence } from '../../journey/coinRewards';
-import { MEDAL_LOTTERY_PRIZES } from '../../journey/medalLottery';
+import { formatMedalDrawPrize, isCoinRouteComplete, type CoinExerciseEvidence } from '../../journey/coinRewards';
 import { useCoinRewards } from '../../journey/useCoinRewards';
 import { getDailyRouteRecommendations, type DailyRouteRecommendation } from '../../journey/routeRecommendations';
 import DailyRouteRecommendationsView from '../DailyRouteRecommendationsView';
@@ -280,11 +279,11 @@ type ActivityRouteTarget = {
 };
 
 function HomeRunModeButton({ modeName, onClick }: { modeName?: string; onClick: () => void }) {
-  const label = modeName ?? '跑步模式';
+  const label = modeName ?? '随时运动';
   const characters = Array.from(label.replace(/\s/g, ''));
   const scrolls = characters.length > 4;
   return (
-    <button className="home-run-mode-entry" type="button" data-mode-selected={modeName ? true : undefined} aria-label={modeName ? `跑步模式：${modeName}，切换模式` : '跑步模式'} aria-haspopup="dialog" title={modeName ? `切换跑步模式（${modeName}）` : '跑步模式'} onClick={onClick}>
+    <button className="home-run-mode-entry" type="button" data-mode-selected={modeName ? true : undefined} aria-label={modeName ? `随时运动：${modeName}，切换模式` : '随时运动'} aria-haspopup="dialog" title={modeName ? `切换运动模式（${modeName}）` : '随时运动'} onClick={onClick}>
       <SlidersHorizontal aria-hidden="true" />
       <span className="home-run-mode-label" data-scroll={scrolls || undefined} aria-hidden="true">
         {scrolls ? (
@@ -297,7 +296,7 @@ function HomeRunModeButton({ modeName, onClick }: { modeName?: string; onClick: 
   );
 }
 
-function HomeCityListButton({ hasNewCity, label = '浏览城市列表', controls, onPointerDown, onClick }: {
+function HomeCityListButton({ hasNewCity, label = '探索世界', controls, onPointerDown, onClick }: {
   hasNewCity: boolean;
   label?: string;
   controls?: string;
@@ -306,7 +305,7 @@ function HomeCityListButton({ hasNewCity, label = '浏览城市列表', controls
 }) {
   return (
     <button className="home-city-list-entry" type="button" aria-label={label} aria-description={hasNewCity ? '有新开放的城市' : undefined} aria-controls={controls} onPointerDown={onPointerDown} onClick={onClick}>
-      <GalleryHorizontalEnd aria-hidden="true" /><span>城市列表</span>
+      <GalleryHorizontalEnd aria-hidden="true" /><span>探索世界</span>
       {hasNewCity && <span className="city-new-badge home-city-list-entry__new" aria-hidden="true">NEW</span>}
     </button>
   );
@@ -1657,7 +1656,7 @@ export default function JourneyApp() {
   const runMusicRef = useRef<HTMLAudioElement>(null);
   const startRunMedia = (track = defaultRunExperience.track) => {
     const audio = runMusicRef.current;
-    if (audio) {
+    if (audio && track) {
       const source = `${import.meta.env.BASE_URL}audio/${track.file}`;
       if (audio.getAttribute('src') === source) audio.currentTime = 0;
       else audio.src = source;
@@ -1714,7 +1713,7 @@ export default function JourneyApp() {
   const recommendations = getDailyRouteRecommendations(recommendationDay);
   const [newCityIds, setNewCityIds] = useState(() => PUBLISHED_CITY_IDS.slice(-1));
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
-  const [runningRoute, setRunningRoute] = useState<{ route: JourneyRoute; countsForJourney: boolean; scene?: SceneContent; categoryLabel?: string; musicTrack: RunMusicTrack; speed?: RunSpeed; teamRun?: MileageRunSession } | null>(null);
+  const [runningRoute, setRunningRoute] = useState<{ route: JourneyRoute; countsForJourney: boolean; scene?: SceneContent; categoryLabel?: string; musicTrack?: RunMusicTrack; speed?: RunSpeed; teamRun?: MileageRunSession } | null>(null);
   const [utilityMode, setUtilityMode] = useState<'device' | 'profile' | null>(null);
   const [deviceConnected, setDeviceConnected] = useState(false);
   const [startupConnectionSucceeded, setStartupConnectionSucceeded] = useState(false);
@@ -2053,8 +2052,7 @@ export default function JourneyApp() {
   const drawMedalLottery: ComponentProps<typeof MedalLotteryView>['onDraw'] = async () => {
     const draw = await coinRewards.drawMedalLottery();
     if ('message' in draw) return { success: false, message: draw.message };
-    const { amount, unit } = MEDAL_LOTTERY_PRIZES[draw.prizeIndex];
-    return { success: true, amount: amount + ' ' + unit, prizeIndex: draw.prizeIndex };
+    return { success: true, amount: formatMedalDrawPrize(draw), prizeIndex: draw.prizeIndex };
   };
   const openMedleyRoute = (cityId: string, routeIndex: number, image: string) => {
     setActivityRoute({ source: 'medley', cityId, routeIndex, image });
@@ -2240,6 +2238,7 @@ export default function JourneyApp() {
             <MedalLotteryView
               balance={coinRewards.balance}
               wins={coinRewards.medalDraws}
+              stock={coinRewards.medalLotteryStock}
               availableMedals={coinRewards.availableMedals}
               exchangedMedals={coinRewards.exchangedMedals}
               onExchange={coinRewards.exchangeMedals}
@@ -2334,7 +2333,7 @@ export default function JourneyApp() {
                   homeControls={<>
                     <div className="home-destination-actions">
                       <HomeRunModeButton modeName={selectedScene.label} onClick={openRunScenes} />
-                      <HomeCityListButton hasNewCity={newCityIds.length > 0} label="城市列表，切回城市卡片模式" onClick={() => selectRunScene(null)} />
+                      <HomeCityListButton hasNewCity={newCityIds.length > 0} label="探索世界，切回城市卡片模式" onClick={() => selectRunScene(null)} />
                     </div>
                     <HomeQuickActions deviceConnected={deviceConnected} onDevice={() => setUtilityMode('device')} onLegacyFeature={openLegacyFeature} />
                   </>}

@@ -23,7 +23,7 @@ interface RunPlaybackViewProps {
   categoryLabel?: string;
   routeOverride?: CityRouteListItem;
   musicRef: RefObject<HTMLAudioElement | null>;
-  musicTrack: RunMusicTrack;
+  musicTrack?: RunMusicTrack;
   onExit: () => void;
   requireFullRoute?: boolean;
   useActualStats?: boolean;
@@ -263,7 +263,7 @@ export default function RunPlaybackView({ cityId, routeIndex, cityName: cityName
           <div><dt>坡度</dt><dd>{inclineLevel}</dd></div>
           <div><dt>千卡</dt><dd>{Math.round(distance * 65)}</dd></div>
         </dl>
-        {!showSummary && <RunPlaybackMusic audioRef={musicRef} track={musicTrack} runActive={runActive} />}
+        {!showSummary && musicTrack && <RunPlaybackMusic audioRef={musicRef} track={musicTrack} runActive={runActive} />}
         {runActive && sceneryStatus === 'loading' && (
           <p className={styles.sceneryNotice} role="status">正在加载视频…</p>
         )}

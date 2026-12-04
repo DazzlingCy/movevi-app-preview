@@ -15,7 +15,7 @@ type MileageRouteCard = { routeId: string; title: string; image: string; distanc
 export type MileageChoice = MileageTarget & { image?: string; group?: string; routes: readonly MileageRouteCard[] };
 type Sheet = 'create' | 'join' | 'history' | 'rules' | 'leave' | 'receipt';
 const titles = {create:'创建小队',join:'加入小队',history:'组队记录',rules:'活动规则',leave:'退出小队',receipt:'领取成功'};
-const targetType = (kind: MileageTarget['kind']) => kind === 'mode' ? '跑步模式' : '城市';
+const targetType = (kind: MileageTarget['kind']) => kind === 'mode' ? '随时运动' : '城市';
 const targetKey = (target: MileageTarget) => `${target.kind}:${target.id}`;
 const date = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric' });
 type MemberDisplay = { name: string; avatarUrl?: string };
@@ -338,7 +338,7 @@ export default function MileageTeamView({snapshot,error,choices,reduceMotion,ini
           onClick={()=>selected&&selectedGoal!==undefined&&void command({action:'create',target:{kind:selected.kind,id:selected.id},goalMeters:selectedGoal},true)}>确认创建</button>
       </>}
       {sheet==='rules'&&<dl className={styles.rules}>
-        <div><dt>选一个小队目标</dt><dd>创建时选择跑步模式或城市，再选目标里程。组满两人后，双方可以在目标范围内各选路线，按自己的时间跑。</dd></div>
+        <div><dt>选一个小队目标</dt><dd>创建时选择「随时运动」中的一个场景或一个城市，再选目标里程。组满两人后，双方可以在目标范围内各选路线，按自己的时间跑。</dd></div>
         <div><dt>累计有效里程</dt><dd>组队后开跑，视频播放期间产生的有效里程在运动结束后计入。一场运动计入一轮。</dd></div>
         <div><dt>达标后各领金币</dt><dd>小队累计达到所选档位，且两人各满 {formatTeamKm(MILEAGE_MEMBER_GOAL)} km，可在活动页或组队记录领取。
           {MILEAGE_TEAM_TIERS.map(tier=>`${formatTeamKm(tier.goalMeters)} km 各领 ${tier.rewardCoins} 金币`).join('、')}。</dd></div>

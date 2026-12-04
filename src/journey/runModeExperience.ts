@@ -1,28 +1,35 @@
 import type { SmartSpeedProfile } from './runSpeed';
-import lyrics from './runMusicLyrics.json';
 
 export interface RunMusicTrack {
   file: string;
   cues: readonly { at: number; line: string }[];
 }
+
 interface RunModeExperience {
-  track: RunMusicTrack;
+  track?: RunMusicTrack;
   smartSpeed?: { profile: SmartSpeedProfile; description: string };
 }
-const weekendTrack: RunMusicTrack = {
+
+type RunMusicLyrics = Record<'running' | 'stubborn' | 'battle', RunMusicTrack['cues']>;
+const lyrics: RunMusicLyrics | undefined = import.meta.glob<RunMusicLyrics>('./runMusicLyrics.json', {
+  eager: true,
+  import: 'default',
+})['./runMusicLyrics.json'];
+
+const weekendTrack: RunMusicTrack | undefined = lyrics?.running.length ? {
   file: 'yu-quan-running.mp3',
   cues: lyrics.running,
-};
+} : undefined;
 
-const deskBreakTrack: RunMusicTrack = {
+const deskBreakTrack: RunMusicTrack | undefined = lyrics?.stubborn.length ? {
   file: 'mayday-stubborn.mp3',
   cues: lyrics.stubborn,
-};
+} : undefined;
 
-const inclineTrack: RunMusicTrack = {
+const inclineTrack: RunMusicTrack | undefined = lyrics?.battle.length ? {
   file: 'jason-zhang-battle.mp3',
   cues: lyrics.battle,
-};
+} : undefined;
 
 const modeExperiences = new Map<string, RunModeExperience>([
   ['tag:purpose:改善久坐状态', {
