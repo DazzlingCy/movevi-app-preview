@@ -32,7 +32,7 @@ function SpeedDialog({ title, drawer = false, onClose, children }: {
 }
 
 export default function RunSpeedPicker({ onClose, onConfirm, smartSpeedDescription = '按路线节奏自动调速' }: StartProps) {
-  const [mode, setMode] = useState<RunSpeed['mode']>('custom');
+  const [mode, setMode] = useState<RunSpeed['mode']>('smart');
 
   return (
     <SpeedDialog title="选择跑步速度" onClose={onClose}>
@@ -41,13 +41,13 @@ export default function RunSpeedPicker({ onClose, onConfirm, smartSpeedDescripti
         onConfirm(mode === 'smart' ? { mode } : { mode, kmh: RUN_SPEED_LIMITS.initial });
       }}>
         <div className={styles.options} role="group" aria-label="速度方式">
-          <button type="button" aria-pressed={mode === 'custom'} onClick={() => setMode('custom')}>
-            <span className={styles.optionIcon} aria-hidden="true"><Gauge size={20} /></span>
-            <span><strong>自定义速度</strong><small>跑步中手动调速</small></span>
-          </button>
           <button type="button" aria-pressed={mode === 'smart'} onClick={() => setMode('smart')}>
             <span className={styles.optionIcon} aria-hidden="true"><Activity size={20} /></span>
             <span><strong>智能变速</strong><small>{smartSpeedDescription}</small></span>
+          </button>
+          <button type="button" aria-pressed={mode === 'custom'} onClick={() => setMode('custom')}>
+            <span className={styles.optionIcon} aria-hidden="true"><Gauge size={20} /></span>
+            <span><strong>自定义速度</strong><small>跑步中手动调速</small></span>
           </button>
         </div>
         <button type="submit" className={styles.confirm}>确认开跑</button>

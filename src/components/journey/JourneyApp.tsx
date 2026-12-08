@@ -1707,7 +1707,7 @@ export default function JourneyApp() {
   const mileageScroll = useRef<{ teamId?: string; top: number }>();
   const recommendationsOpen = routeSuggestionSource === 'daily';
   const recommendationScrollTop = useRef(0);
-  const sceneRouteIndex = useRef(0);
+  const sceneScrollTop = useRef(0);
   const lastPreviewLead = useRef<string | undefined>(undefined);
   const recommendationDay = exerciseDay();
   const recommendations = getDailyRouteRecommendations(recommendationDay);
@@ -1852,12 +1852,15 @@ export default function JourneyApp() {
         if (scene) lastPreviewLead.current = scene.entries[0].image;
       }
     }
-    if (scene?.id !== selectedScene?.id || scene?.entries[0].image !== selectedScene?.entries[0].image) {
-      sceneRouteIndex.current = 0;
+    if (scene?.id !== selectedScene?.id || scene?.entries !== selectedScene?.entries) {
+      sceneScrollTop.current = 0;
     }
     setSelectedScene(scene);
     closeRunScenes();
   };
+  const refreshSceneRoutes = useCallback((scene: RunSceneMode, entries: RunSceneMode['entries']) => {
+    setSelectedScene(current => current === scene ? { ...current, entries } : current);
+  }, []);
   const openCityRoutesFromList = (cityId: string) => {
     setCityListOpen(false);
     openCity(cityId);
@@ -2327,7 +2330,7 @@ export default function JourneyApp() {
         : <motion.div className="screen-layer" key="home" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
           <div className="screen-layer" inert={scenePickerOpen}>
             {selectedScene ? (
-              <Fragment key={`${selectedScene.id}:${selectedScene.entries[0].image}`}>
+              <Fragment key={`${selectedScene.id}:${lastPreviewLead.current ?? ''}`}>
                 <RunSceneContentView
                   scene={selectedScene}
                   homeControls={<>
@@ -2337,10 +2340,10 @@ export default function JourneyApp() {
                     </div>
                     <HomeQuickActions deviceConnected={deviceConnected} onDevice={() => setUtilityMode('device')} onLegacyFeature={openLegacyFeature} />
                   </>}
-                  routeIndex={sceneRouteIndex.current}
-                  onRouteIndexChange={index => { sceneRouteIndex.current = index; }}
-                  onOpenRunScenes={openRunScenes}
-                  onRouteClick={(entry, route, index) => { sceneRouteIndex.current = index; setSceneRoute({ entry, route }); }}
+                  scrollTop={sceneScrollTop.current}
+                  onScrollTopChange={position => { sceneScrollTop.current = position; }}
+                  onRefreshRoutes={refreshSceneRoutes}
+                  onRouteClick={(entry, route) => setSceneRoute({ entry, route })}
                 />
               </Fragment>
             ) : (

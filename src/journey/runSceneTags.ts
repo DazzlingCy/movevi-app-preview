@@ -171,6 +171,16 @@ const sceneRoutes = RUN_SCENES.flatMap(scene => scene.entries.flatMap(entry => {
 const previewPool = sceneRoutes.flatMap(({ scene, entry }) =>
   'cityId' in entry ? [] : [{ entry, backdropHue: entry.backdropHue ?? scene.backdropHue }],
 );
+const previewBatchSize = 9;
+
+function takeRandomRoutes(available: SceneContent[], count: number) {
+  const entries: SceneContent[] = [];
+  while (entries.length < count && available.length > 0) {
+    const index = Math.floor(Math.random() * available.length);
+    entries.push(...available.splice(index, 1));
+  }
+  return entries;
+}
 
 type PreviewChoice = Pick<RunSceneMode, 'id' | 'label'>;
 export type RunSceneChoice = RunSceneMode | PreviewChoice;
@@ -187,13 +197,18 @@ export function chooseRunScenePreview(choice: PreviewChoice, previousLeadImage?:
   if (!first) return null;
 
   const remaining = previewPool.filter(({ entry }) => entry.image !== first.entry.image).map(({ entry }) => entry);
-  const entries: [SceneContent, ...SceneContent[]] = [first.entry];
-  while (entries.length < 4 && remaining.length > 0) {
-    const index = Math.floor(Math.random() * remaining.length);
-    entries.push(...remaining.splice(index, 1));
-  }
+  const entries: RunSceneMode['entries'] = [first.entry, ...takeRandomRoutes(remaining, previewBatchSize - 1)];
 
   return { ...choice, backdropHue: first.backdropHue, entries };
+}
+
+export function getNextRunScenePreviewEntries(current: RunSceneMode['entries']): RunSceneMode['entries'] {
+  const currentImages = new Set(current.map(entry => entry.image));
+  const available = sceneRoutes.map(({ entry }) => entry);
+  const fresh = takeRandomRoutes(available.filter(entry => !currentImages.has(entry.image)), previewBatchSize);
+  const rest = takeRandomRoutes(available.filter(entry => currentImages.has(entry.image)), previewBatchSize - fresh.length);
+  const [first, ...remaining] = [...fresh, ...rest];
+  return first ? [first, ...remaining] : current;
 }
 
 function getTagMode(key: RunSceneTagKey, label: string, durationMinutes?: number): RunSceneChoice {

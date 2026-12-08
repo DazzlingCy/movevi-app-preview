@@ -23,11 +23,11 @@
   --recommendation-bg: var(--scene-background-tone);
   --recommendation-accent: color-mix(in srgb, var(--scene-background-glow) 68%, white);
   --recommendation-muted: #e0e3e8;
-  --route-rail-focus: var(--recommendation-accent);
+  --scene-settle: .32s cubic-bezier(.18,.82,.28,1);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding-bottom: calc(64px + max(10px, env(safe-area-inset-bottom, 0px)));
+  padding-bottom: calc(var(--bottom-nav-height) + var(--bottom-nav-inset));
   background-image:
     radial-gradient(ellipse at 6% 13%, #090b13c2, transparent 62%),
     radial-gradient(ellipse at 100% 29%,
@@ -59,16 +59,23 @@
 .listHeader time { color: var(--recommendation-muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .listHeader h1 { margin: 0; font-size: clamp(28px, 8.6vw, 34px); font-weight: 800; line-height: 1.15; }
 .sceneHome .content {
+  position: relative;
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
   min-height: 0;
   width: 100%;
-  padding-bottom: 0;
+  padding-inline: clamp(14px, 4vw, 20px);
+  padding-bottom: 16px;
   overflow-y: auto;
   overscroll-behavior-y: contain;
+  scroll-padding-block: 8px 16px;
   scrollbar-width: none;
+  touch-action: pinch-zoom;
+  touch-action: pan-x pan-down pinch-zoom;
 }
+.sceneHome .content[data-scrolled] { touch-action: manipulation; }
+.sceneHome .content:is([data-pulling], [data-refreshing]) { overflow-y: hidden; }
 
 @media (max-width: 539px) {
   .homeBar { padding-block-start: var(--home-toolbar-top-padding); }
@@ -199,49 +206,238 @@
   .featured:hover .action { background: #ded8ff; }
 }
 
-.sceneRail {
+.scenePullStatus {
+  position: absolute;
+  inset: 0 0 auto;
   display: flex;
-  flex: 1 0 auto;
-  flex-direction: column;
+  height: var(--scene-pull-offset);
+  align-items: center;
   justify-content: center;
-  margin-inline: calc(-1 * var(--recommendation-gutter) + 8px);
-  padding-block: 0 24px;
+  gap: 12px;
+  overflow: hidden;
+  color: var(--recommendation-accent);
+  font-size: 12px;
+  font-weight: 600;
+  transition: height var(--scene-settle);
+  pointer-events: none;
 }
-.sceneRail > div { flex: 0 0 auto; }
-.sceneRail .route {
-  min-height: clamp(272px, 65dvh, 580px);
-  border: 1px solid color-mix(in srgb, var(--recommendation-accent) 24%, transparent);
-  cursor: inherit;
+.scenePullStatus img {
+  width: 82px;
+  height: 56px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px #0005);
 }
-.sceneCard .action { border: 0; min-height: 38px; }
-.sceneRail .cover { background: var(--scene-background-tone); }
-.sceneRail .cover::after {
-  background: linear-gradient(180deg,
-    color-mix(in srgb, var(--scene-background-tone) 18%, transparent),
-    transparent 27%, transparent 50%,
-    color-mix(in srgb, var(--scene-background-tone) 85%, transparent) 76%,
-    var(--scene-background-tone));
+.scenePullCopy { display: grid; gap: 6px; }
+.scenePullMeter {
+  position: relative;
+  display: block;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--recommendation-accent) 18%, transparent);
 }
-.sceneRail .routeBody > strong {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  white-space: normal;
-  text-wrap: balance;
-}
-.sceneRail .sceneType {
-  grid-area: kicker;
-  place-self: start;
-}
-.sceneRail .sceneType, .sceneRail .action {
+.scenePullMeter::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background: var(--recommendation-accent);
-  color: var(--scene-background-tone);
+  transform: scaleX(var(--scene-pull-progress));
+  transform-origin: left;
+  content: '';
 }
-.sceneRail .action { cursor: pointer; }
-.sceneRail .route:active .action { background: color-mix(in srgb, var(--recommendation-accent) 75%, white); }
+.sceneHome .content[data-refreshing] .scenePullMeter::before {
+  width: 42%;
+  transform: none;
+  animation: sceneRefreshMeter .72s ease-in-out infinite;
+}
+@keyframes sceneRefreshMeter {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(240%); }
+}
+.sceneHome .content[data-refreshing] .scenePullStatus img { animation: sceneRefreshRun .72s ease-in-out infinite; }
+@keyframes sceneRefreshRun {
+  0%, 100% { transform: translateY(1px); }
+  50% { transform: translateY(-3px); }
+}
+.sceneSuccess {
+  position: absolute;
+  z-index: 2;
+  inset: 16px 0 auto;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+  animation: sceneRefreshSuccess 1.7s cubic-bezier(.2,.75,.3,1) both;
+}
+.sceneSuccessBadge {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border: 1px solid #fff7de;
+  border-radius: 999px;
+  background: linear-gradient(160deg, #fff8e8, #f8edce);
+  color: #47351d;
+  box-shadow: 0 5px 14px #0005;
+  font-size: 13px;
+  font-weight: 700;
+}
+.sceneSuccessBadge svg { color: #745018; }
+.sceneSuccessBadge i {
+  position: absolute;
+  top: 50%;
+  left: calc(50% - 3px);
+  width: 5px;
+  height: 3px;
+  border-radius: 2px;
+  background: #ffe097;
+  animation: sceneRefreshSpark .54s .25s ease-out both;
+}
+.sceneSuccessBadge i:nth-of-type(even) { background: var(--recommendation-accent); }
+@keyframes sceneRefreshSuccess {
+  0%, 13% { opacity: 0; transform: translateY(5px) scale(.96); }
+  25%, 82% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes sceneRefreshSpark {
+  0% { opacity: 0; transform: rotate(var(--spark-angle)) translateX(50px) scale(.6); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--spark-angle)) translateX(96px); }
+}
+.sceneGrid {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: clamp(108px, 31vw, 142px);
+  gap: clamp(8px, 2.3vw, 12px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transform: translateY(var(--scene-pull-offset));
+  transition: transform var(--scene-settle);
+  user-select: none;
+}
+.sceneHome .content[data-pulling] :is(.scenePullStatus, .sceneGrid) { transition: none; }
+.sceneGrid:has(> li:nth-child(7)) {
+  flex-grow: 1;
+  grid-auto-rows: minmax(44px, 1fr);
+  max-height: 656px;
+}
+.sceneCard {
+  --scene-card-border: color-mix(in srgb, var(--recommendation-accent) 24%, transparent);
+  --scene-flip-duration: .48s;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  perspective: 710px;
+}
+.sceneCardFaces {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sceneCover {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--scene-card-border);
+  border-radius: 11px;
+  background: var(--scene-background-tone);
+}
+.sceneGrid > li[data-flipping] .sceneCard {
+  animation: sceneRouteClickAfterFlip var(--scene-flip-duration) var(--reveal-delay) step-end both;
+}
+.sceneGrid > li[data-flipping] .sceneCardFaces {
+  transform-style: preserve-3d;
+  animation: sceneRouteFlip var(--scene-flip-duration) var(--reveal-delay) ease-in-out both;
+}
+.sceneGrid > li[data-flipping] .sceneCover {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  transform: rotateY(180deg);
+}
+.sceneGrid > li[data-flipping] .sceneCover[data-previous] { transform: none; }
+.sceneGrid > li[data-new-route] .sceneCover:not([data-previous]) {
+  --scene-light-delay: calc(var(--reveal-delay, 0ms) + var(--scene-flip-duration) / 2);
+  animation: sceneRouteLight .55s var(--scene-light-delay) ease-out both;
+}
+.sceneGrid > li[data-new-route] .sceneCover:not([data-previous])::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, #fff3d244 50%, transparent 70%);
+  transform: translateX(-105%);
+  animation: sceneRouteSweep .55s var(--scene-light-delay) ease-out both;
+  pointer-events: none;
+  content: '';
+}
+@keyframes sceneRouteFlip {
+  from { transform: rotateY(0); }
+  50% { transform: translateZ(9px) rotateY(90deg); }
+  to { transform: rotateY(180deg); }
+}
+@keyframes sceneRouteClickAfterFlip {
+  from { pointer-events: none; }
+  to { pointer-events: auto; }
+}
+@keyframes sceneRouteLight {
+  from { border-color: var(--recommendation-accent); box-shadow: 0 0 9px color-mix(in srgb, var(--recommendation-accent) 50%, transparent); }
+  to { border-color: var(--scene-card-border); box-shadow: none; }
+}
+@keyframes sceneRouteSweep {
+  to { transform: translateX(105%); }
+}
+.sceneCover::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: min(36px, 100%);
+  background: linear-gradient(transparent, #000b 24%, #000d);
+  content: '';
+}
+.sceneRouteName {
+  position: absolute;
+  z-index: 2;
+  inset: auto 7px 7px;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+  font-size: clamp(11px, 3.1vw, 12px);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.sceneCard:active { --scene-card-border: var(--recommendation-accent); }
 @media (hover: hover) {
-  .sceneRail .route:hover .action { background: color-mix(in srgb, var(--recommendation-accent) 75%, white); }
+  .sceneCard:hover { --scene-card-border: var(--recommendation-accent); }
+}
+
+@media (max-height: 420px) {
+  .sceneHome .homeBar { padding-block-end: 6px; }
+  .sceneHome .content { padding-block: 6px; }
+  .sceneGrid { row-gap: 6px; }
 }
 
 .empty { margin: 0; padding: 28px 0; color: var(--recommendation-muted); text-align: center; }
-@media (prefers-reduced-motion: reduce) { .action { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .action, .sceneGrid, .scenePullStatus { transition: none; }
+  .sceneHome .content[data-refreshing] .scenePullStatus img,
+  .sceneHome .content[data-refreshing] .scenePullMeter::before,
+  .sceneGrid > li[data-flipping] :is(.sceneCard, .sceneCardFaces),
+  .sceneGrid > li[data-new-route] .sceneCover:not([data-previous]),
+  .sceneSuccess, .sceneSuccessBadge i { animation: none; }
+  .sceneGrid > li[data-flipping] .sceneCover { transform: none; }
+  .sceneGrid > li[data-flipping] .sceneCover[data-previous] { display: none; }
+  .sceneGrid > li[data-new-route] .sceneCover:not([data-previous])::before { animation: none; }
+  .sceneSuccessBadge i { display: none; }
+}

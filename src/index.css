@@ -974,7 +974,7 @@ body { background: var(--bg); }
   display: grid;
   grid-template-rows: minmax(0, 1fr);
   overflow: hidden;
-  padding: 0 0 calc(84px + env(safe-area-inset-bottom));
+  padding: 0 0 calc(var(--bottom-nav-height) + var(--bottom-nav-inset) + 10px);
   background:
     radial-gradient(circle at 50% 4%, rgba(126,134,243,.11), transparent 25%),
     #07080b;
@@ -1536,7 +1536,7 @@ body { background: var(--bg); }
   box-shadow: 0 16px 40px rgba(0,0,0,.34);
 }
 .bottom-nav button { width: 100%; min-width: 64px; display: grid; place-items: center; align-content: center; justify-self: stretch; gap: 3px; border: 0; border-radius: 17px; background: transparent; color: #676b74; }
-.bottom-nav button > span { position: relative; width: 34px; height: 28px; display: grid; place-items: center; margin-inline: auto; border-radius: 12px; transition: background .18s ease, color .18s ease, transform .18s ease; }
+.bottom-nav button > span { position: relative; width: 34px; height: 28px; display: grid; place-items: center; margin-inline: auto; border-radius: 12px; transition: background .18s ease, color .18s ease; }
 .bottom-nav svg { width: 19px; height: 19px; stroke-width: 1.9; }
 .bottom-nav small { font-size: 9px; font-weight: 500; }
 .bottom-nav__reward-badge {
@@ -1556,7 +1556,7 @@ body { background: var(--bg); }
   pointer-events: none;
 }
 .bottom-nav button.is-active { color: #ffffff; }
-.bottom-nav button.is-active > span { background: #ffffff14; color: #ffffff; transform: translateY(-1px); }
+.bottom-nav button.is-active > span { background: #ffffff14; color: #ffffff; }
 .bottom-nav button.is-active small { font-weight: 700; }
 .bottom-nav--benefits {
   border-color: #eee0d5;
@@ -1567,19 +1567,10 @@ body { background: var(--bg); }
 .bottom-nav--benefits button.is-active { color: #202124; }
 .bottom-nav--benefits button.is-active > span { background: #2021240d; color: #202124; }
 .bottom-nav--home {
-  left: 18px;
-  right: 18px;
-  height: 64px;
-  padding: 5px 8px;
   border-color: rgba(255,255,255,.095);
-  border-radius: 22px;
   background: rgba(15,16,21,.76);
   box-shadow: 0 14px 34px rgba(0,0,0,.28);
 }
-.bottom-nav--home button { min-width: 0; gap: 1px; border-radius: 15px; }
-.bottom-nav--home button > span { width: 32px; height: 27px; }
-.bottom-nav--home svg { width: 18px; height: 18px; }
-.bottom-nav--home small { font-size: 8px; }
 
 .page--world {
   --world-violet: #a8aeff;
@@ -2280,7 +2271,7 @@ body { background: var(--bg); }
 
 @media (max-height: 780px) {
   .page { padding-bottom: calc(98px + env(safe-area-inset-bottom)); }
-  .page--home { padding: 0 0 calc(80px + env(safe-area-inset-bottom)); }
+  .page--home { padding-bottom: calc(var(--bottom-nav-height) + var(--bottom-nav-inset) + 6px); }
   .home-commandbar { min-height: 50px; padding-bottom: 7px; }
   .home-commandbar h1 { font-size: clamp(24px, 6.8vw, 29px); }
   .destination-card { height: auto; min-height: 0; }
