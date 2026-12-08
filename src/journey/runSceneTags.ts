@@ -1,3 +1,6 @@
+import { LOCAL_IMAGE_MANIFEST } from '../data/localImageManifest';
+import { getRouteCover } from '../data/routeCovers';
+import { hasPublishedCityRoutes, JOURNEY_CITIES } from './data';
 import { getSceneContentRoute, RUN_SCENES, type RunScene, type RunSceneMode, type SceneContent } from './runScenes';
 
 // MOVE VI 全球实境跑内容标签体系与 APP 场景化推荐方案，第三节。
@@ -171,7 +174,16 @@ const sceneRoutes = RUN_SCENES.flatMap(scene => scene.entries.flatMap(entry => {
 const previewPool = sceneRoutes.flatMap(({ scene, entry }) =>
   'cityId' in entry ? [] : [{ entry, backdropHue: entry.backdropHue ?? scene.backdropHue }],
 );
-const previewBatchSize = 9;
+const previewBatchSize = 6;
+const sceneRouteIds = new Set(sceneRoutes.map(({ route }) => route.id));
+const publishedRouteEntries = JOURNEY_CITIES.filter(city => hasPublishedCityRoutes(city.id)).flatMap(city => city.routes.flatMap(route => {
+  const coverImage = getRouteCover(city.name, route.order)?.src;
+  if (!coverImage || !LOCAL_IMAGE_MANIFEST[coverImage] || sceneRouteIds.has(route.id)) return [];
+  return [{ image: route.id, title: city.name, cityId: city.id, routeId: route.id, coverImage }];
+}));
+const refreshPool = Array.from(new Map<string, SceneContent>(
+  [...sceneRoutes.map(({ entry }) => entry), ...publishedRouteEntries].map(entry => [entry.coverImage ?? entry.image, entry]),
+).values());
 
 function takeRandomRoutes(available: SceneContent[], count: number) {
   const entries: SceneContent[] = [];
@@ -202,11 +214,11 @@ export function chooseRunScenePreview(choice: PreviewChoice, previousLeadImage?:
   return { ...choice, backdropHue: first.backdropHue, entries };
 }
 
-export function getNextRunScenePreviewEntries(current: RunSceneMode['entries']): RunSceneMode['entries'] {
+export function getNextRunScenePreviewEntries(current: RunSceneMode['entries'], seenImages: ReadonlySet<string>): RunSceneMode['entries'] {
   const currentImages = new Set(current.map(entry => entry.image));
-  const available = sceneRoutes.map(({ entry }) => entry);
-  const fresh = takeRandomRoutes(available.filter(entry => !currentImages.has(entry.image)), previewBatchSize);
-  const rest = takeRandomRoutes(available.filter(entry => currentImages.has(entry.image)), previewBatchSize - fresh.length);
+  const available = refreshPool.filter(entry => !currentImages.has(entry.image));
+  const fresh = takeRandomRoutes(available.filter(entry => !seenImages.has(entry.image)), previewBatchSize);
+  const rest = takeRandomRoutes(available.filter(entry => seenImages.has(entry.image)), previewBatchSize - fresh.length);
   const [first, ...remaining] = [...fresh, ...rest];
   return first ? [first, ...remaining] : current;
 }

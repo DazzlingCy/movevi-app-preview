@@ -1,9 +1,11 @@
-import { getJourneyCity, hasPublishedCityRoutes } from './data';
+import { resolveRecommendationCover } from '../lib/localImages';
+import { getJourneyCity, getJourneyRoute, hasPublishedCityRoutes } from './data';
 import type { JourneyRoute } from './types';
 
 interface SceneCover {
   image: string;
   title: string;
+  coverImage?: string;
 }
 
 export interface SceneRoutePreview extends SceneCover {
@@ -11,7 +13,8 @@ export interface SceneRoutePreview extends SceneCover {
   preview: Pick<JourneyRoute, 'name' | 'distanceKm' | 'durationMinutes' | 'description' | 'landmarks'>;
 }
 
-export type SceneContent = SceneRoutePreview | (SceneCover & { cityId: string; routeLandmark: string; preview?: never });
+type SceneCityRoute = SceneCover & { cityId: string; preview?: never } & ({ routeLandmark: string } | { routeId: string });
+export type SceneContent = SceneRoutePreview | SceneCityRoute;
 
 type RunSceneId = 'beach' | 'forest' | 'architecture' | 'midday';
 
@@ -29,7 +32,11 @@ export interface RunScene extends RunSceneMode {
 
 export const CITY_CARD_MODE_LABEL = '城市卡片';
 
-export function runSceneImage(entry: Pick<SceneCover, 'image'>, size: 'cover' | 'thumbnail' = 'cover') {
+export function runSceneImage(entry: Pick<SceneCover, 'image' | 'coverImage'>, size: 'cover' | 'thumbnail' | 'card' = 'cover') {
+  if (entry.coverImage) {
+    const routeSize = size === 'card' ? 'list' : size === 'cover' ? 'feature' : 'thumbnail';
+    return resolveRecommendationCover(entry.coverImage, routeSize) ?? entry.coverImage;
+  }
   const folder = size === 'thumbnail' ? 'images/run-scenes/thumbnails/' : 'images/run-scenes/';
   return import.meta.env.BASE_URL + folder + entry.image + '.webp';
 }
@@ -93,5 +100,6 @@ export function getSceneContentRoute(entry: SceneContent): JourneyRoute | undefi
     };
   }
   if (!hasPublishedCityRoutes(entry.cityId)) return;
+  if ('routeId' in entry) return getJourneyRoute(entry.cityId, entry.routeId);
   return getJourneyCity(entry.cityId)?.routes.find(route => route.landmarks[0] === entry.routeLandmark);
 }

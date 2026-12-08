@@ -2342,6 +2342,7 @@ export default function JourneyApp() {
                   </>}
                   scrollTop={sceneScrollTop.current}
                   onScrollTopChange={position => { sceneScrollTop.current = position; }}
+                  onOpenRunScenes={openRunScenes}
                   onRefreshRoutes={refreshSceneRoutes}
                   onRouteClick={(entry, route) => setSceneRoute({ entry, route })}
                 />

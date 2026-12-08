@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
-import { Sparkles } from 'lucide-react';
 import { getNextRunScenePreviewEntries } from '../journey/runSceneTags';
 import { getSceneContentRoute, runSceneImage, type RunSceneMode, type SceneContent } from '../journey/runScenes';
 import type { JourneyRoute } from '../journey/types';
+import RunSceneFlatArtwork, { type RunSceneArtwork } from './RunSceneFlatArtwork';
 import styles from './DailyRouteRecommendationsView.module.css';
 
 interface Props {
@@ -10,6 +10,7 @@ interface Props {
   homeControls: ReactNode;
   scrollTop: number;
   onScrollTopChange: (scrollTop: number) => void;
+  onOpenRunScenes: () => void;
   onRefreshRoutes: (scene: RunSceneMode, entries: RunSceneMode['entries']) => void;
   onRouteClick: (entry: SceneContent, route: JourneyRoute) => void;
 }
@@ -25,39 +26,43 @@ interface RefreshResult {
 }
 
 const refreshDistance = 64;
+const drawerSwipeDistance = 64;
+const drawerSwipeAspect = 1.4;
 const refreshOffset = 74;
 const maxPullOffset = 88;
-const refreshIllustrations: Partial<Record<RunSceneMode['id'], string>> = {
-  'tag:purpose:改善久坐状态': 'refresh-desk-break.webp',
-  'tag:lifestyle:周末居家': 'refresh-weekend-at-home.webp',
-  'tag:training:坡度训练': 'refresh-incline-training.webp',
+const sceneArtwork: Partial<Record<RunSceneMode['id'], { mode: RunSceneArtwork; hue: number; description: string }>> = {
+  'tag:purpose:改善久坐状态': { mode: 'desk-break', hue: 172, description: '久坐后动一动，放松身体' },
+  'tag:lifestyle:周末居家': { mode: 'weekend-at-home', hue: 32, description: '在家跑一程，轻松过周末' },
+  'tag:training:坡度训练': { mode: 'incline-training', hue: 134, description: '跟着坡道节奏，练练耐力' },
 };
-const sparkAngles = [-170, -145, -20, 12, 155];
 
-function SceneRouteCover({ entry, route, priority = false, previous = false }: SceneRouteCard & { priority?: boolean; previous?: boolean }) {
+function SceneRouteCover({ entry, route, priority = false, previous = false, isNew = false }: SceneRouteCard & { priority?: boolean; previous?: boolean; isNew?: boolean }) {
   return (
     <span className={styles.sceneCover} data-previous={previous || undefined} aria-hidden={previous || undefined}>
-      <img className={styles.image} src={runSceneImage(entry)} alt="" decoding="async" draggable={false}
+      <img className={styles.image} src={runSceneImage(entry, 'card')} alt="" decoding="async" draggable={false}
         loading={priority || previous ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} />
       <strong className={styles.sceneRouteName}>{route.name.replace(/\s*·\s*/g, ' ')}</strong>
+      {isNew && <span className={styles.sceneNewRouteTag} aria-hidden="true">新</span>}
     </span>
   );
 }
 
-export default function RunSceneContentView({ scene, homeControls, scrollTop, onScrollTopChange, onRefreshRoutes, onRouteClick }: Props) {
+export default function RunSceneContentView({ scene, homeControls, scrollTop, onScrollTopChange, onOpenRunScenes, onRefreshRoutes, onRouteClick }: Props) {
   const scrollRegion = useRef<HTMLDivElement>(null);
   const initialScrollTop = useRef(scrollTop);
-  const pull = useRef<{ id: number; x: number; y: number; active: boolean } | null>(null);
+  const gesture = useRef<{ id: number; x: number; y: number; action: 'refresh' | 'drawer' | null } | null>(null);
   const blockClick = useRef(false);
   const focusAfterRefresh = useRef<number | null>(null);
+  const seenImages = useRef(new Set<string>());
   const [pullDistance, setPullDistance] = useState(0);
   const [pendingEntries, setPendingEntries] = useState<RunSceneMode['entries'] | null>(null);
   const [refreshResult, setRefreshResult] = useState<RefreshResult | null>(null);
   const refreshing = pendingEntries !== null;
   const newCovers = refreshResult?.newCovers;
-  const successMessage = newCovers?.size ? `发现 ${newCovers.size} 条新路线` : '路线已更新';
-  const illustration = `${import.meta.env.BASE_URL}images/run-scenes/${refreshIllustrations[scene.id] ?? 'refresh-runner.webp'}`;
-  const backdropStyle = { '--scene-background-hue': scene.backdropHue } as CSSProperties;
+  const artwork = sceneArtwork[scene.id];
+  const artworkFolder = `${import.meta.env.BASE_URL}images/run-scenes/`;
+  const illustration = `${artworkFolder}refresh-${artwork?.mode ?? 'runner'}.webp`;
+  const backdropStyle = { '--scene-background-hue': artwork?.hue ?? scene.backdropHue } as CSSProperties;
   const pullOffset = maxPullOffset * (1 - Math.exp(-pullDistance / maxPullOffset));
   const pullStyle = {
     '--scene-pull-offset': `${refreshing ? refreshOffset : pullOffset}px`,
@@ -87,6 +92,7 @@ export default function RunSceneContentView({ scene, homeControls, scrollTop, on
     let active = true;
     const finish = () => {
       active = false;
+      for (const entry of scene.entries) seenImages.current.add(entry.image);
       onRefreshRoutes(scene, pendingEntries);
       setPendingEntries(null);
       setRefreshResult({ previousCards: routes, newCovers: new Set(newEntries.map(entry => entry.image)) });
@@ -94,7 +100,7 @@ export default function RunSceneContentView({ scene, homeControls, scrollTop, on
     let timer = window.setTimeout(finish, 1200);
     void Promise.allSettled(newEntries.map(entry => {
       const image = new Image();
-      image.src = runSceneImage(entry);
+      image.src = runSceneImage(entry, 'card');
       return image.decode();
     })).then(() => {
       if (!active) return;
@@ -109,47 +115,57 @@ export default function RunSceneContentView({ scene, homeControls, scrollTop, on
 
   useEffect(() => {
     if (!refreshResult) return;
-    const timer = window.setTimeout(() => setRefreshResult(null), 1700);
+    const timer = window.setTimeout(() => setRefreshResult(null), 2400);
     return () => window.clearTimeout(timer);
   }, [refreshResult]);
 
   const refreshRoutes = () => {
     if (refreshing) return;
-    pull.current = null;
+    gesture.current = null;
     setPullDistance(0);
     setRefreshResult(null);
-    setPendingEntries(getNextRunScenePreviewEntries(scene.entries));
+    setPendingEntries(getNextRunScenePreviewEntries(scene.entries, seenImages.current));
   };
 
-  const movePull = (event: PointerEvent<HTMLDivElement>) => {
-    const start = pull.current;
+  const moveGesture = (event: PointerEvent<HTMLDivElement>) => {
+    const start = gesture.current;
     if (!start || start.id !== event.pointerId) return;
-    const distance = event.clientY - start.y;
-    if (!start.active) {
-      const sideways = Math.abs(event.clientX - start.x);
-      if (Math.max(Math.abs(distance), sideways) < 8) return;
+    const deltaX = event.clientX - start.x;
+    const deltaY = event.clientY - start.y;
+    if (!start.action) {
+      if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < 8) return;
       blockClick.current = true;
-      if (distance <= sideways) {
-        pull.current = null;
-        return;
+      if (deltaX > Math.abs(deltaY) * drawerSwipeAspect) {
+        start.action = 'drawer';
+      } else if (deltaY > Math.abs(deltaX) && event.currentTarget.scrollTop <= 1) {
+        start.action = 'refresh';
+        setRefreshResult(null);
       }
-      start.active = true;
-      setRefreshResult(null);
-      event.currentTarget.setPointerCapture(event.pointerId);
+      if (start.action) event.currentTarget.setPointerCapture(event.pointerId);
     }
-    setPullDistance(Math.max(0, distance));
+    if (start.action === 'refresh') setPullDistance(Math.max(0, deltaY));
   };
 
-  const finishPull = (event: PointerEvent<HTMLDivElement>) => {
-    const start = pull.current;
+  const finishGesture = (event: PointerEvent<HTMLDivElement>) => {
+    const start = gesture.current;
     if (!start || start.id !== event.pointerId) return;
-    pull.current = null;
+    gesture.current = null;
     setPullDistance(0);
-    if (event.type === 'pointerup' && start.active && event.clientY - start.y >= refreshDistance) refreshRoutes();
+    if (event.type !== 'pointerup') return;
+    const deltaX = event.clientX - start.x;
+    const deltaY = event.clientY - start.y;
+    if (start.action === 'drawer' && deltaX >= drawerSwipeDistance && deltaX > Math.abs(deltaY) * drawerSwipeAspect) {
+      onOpenRunScenes();
+    } else if (start.action === 'refresh' && deltaY >= refreshDistance) {
+      refreshRoutes();
+    }
   };
 
   return (
     <main className={styles.page + ' ' + styles.sceneHome} style={backdropStyle} id="main-content">
+      <div className={styles.sceneBackdrop} aria-hidden="true">
+        {artwork && <RunSceneFlatArtwork mode={artwork.mode} image={`${artworkFolder}flat-${artwork.mode}.webp`} />}
+      </div>
       <header className={styles.homeBar}>{homeControls}</header>
       <div ref={scrollRegion} className={styles.content} style={pullStyle}
         data-pulling={pullDistance > 0 || undefined} data-refreshing={refreshing || undefined}
@@ -161,15 +177,12 @@ export default function RunSceneContentView({ scene, homeControls, scrollTop, on
         onPointerDown={event => {
           if (!event.isPrimary || event.button !== 0 || refreshing) return;
           blockClick.current = false;
-          pull.current = event.currentTarget.scrollTop <= 1
-            ? { id: event.pointerId, x: event.clientX, y: event.clientY, active: false }
-            : null;
+          gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, action: null };
         }}
-        onPointerMove={movePull} onPointerUp={finishPull} onPointerCancel={finishPull}
-        onLostPointerCapture={event => { if (event.target === event.currentTarget) finishPull(event); }}
+        onPointerMove={moveGesture} onPointerUp={finishGesture} onPointerCancel={finishGesture}
+        onLostPointerCapture={event => { if (event.target === event.currentTarget) finishGesture(event); }}
         onClickCapture={event => { if (refreshing || (event.detail > 0 && blockClick.current)) event.stopPropagation(); }}>
-        <h1 className="sr-only">{scene.label}</h1>
-        <span className="sr-only" role="status">{refreshing ? '正在更新路线' : newCovers && successMessage}</span>
+        <span className="sr-only" role="status">{refreshing ? '正在更新路线' : refreshResult && '路线已更新'}</span>
         <div className={styles.scenePullStatus} aria-hidden="true">
           <img src={illustration} width="82" height="56" alt="" draggable={false} />
           {(pullDistance > 0 || refreshing) && <span className={styles.scenePullCopy}>
@@ -177,42 +190,43 @@ export default function RunSceneContentView({ scene, homeControls, scrollTop, on
             <span className={styles.scenePullMeter} />
           </span>}
         </div>
-        {newCovers && pullDistance === 0 && <div className={styles.sceneSuccess} aria-hidden="true">
-          <div className={styles.sceneSuccessBadge}>
-            <Sparkles size={16} />{successMessage}
-            {sparkAngles.map(angle => <i key={angle} style={{ '--spark-angle': `${angle}deg` } as CSSProperties} />)}
+        <div className={styles.sceneLayout}>
+          <div className={styles.sceneIntro}>
+            <h1>{scene.label}</h1>
+            {artwork && <p>{artwork.description}</p>}
           </div>
-        </div>}
-        {routes.length > 0 ? (
-          <ul className={styles.sceneGrid} role="list" aria-label="路线" aria-busy={refreshing} aria-keyshortcuts="R" aria-description="按 R 键刷新路线"
-            onKeyDown={event => {
-              if (event.key.toLowerCase() !== 'r' || event.altKey || event.ctrlKey || event.metaKey || event.repeat || refreshing) return;
-              event.preventDefault();
-              const buttons = Array.from(event.currentTarget.querySelectorAll('button'));
-              focusAfterRefresh.current = buttons.findIndex(button => button === event.target);
-              refreshRoutes();
-            }}>
-            {routes.map(({ entry, route }, index) => {
-              const before = refreshResult?.previousCards[index];
-              const flipping = !!before && before.entry.image !== entry.image;
-              const revealDelay = Math.floor(index / 3) * 96 + (index % 3) * 38;
-              return (
-                <li key={entry.image} data-flipping={flipping || undefined} data-new-route={newCovers?.has(entry.image) || undefined}
-                  style={flipping ? { '--reveal-delay': `${revealDelay}ms` } as CSSProperties : undefined}>
-                  <button className={styles.sceneCard} type="button" onClick={() => {
-                    onScrollTopChange(scrollRegion.current?.scrollTop ?? 0);
-                    onRouteClick(entry, route);
-                  }}>
-                    <span className={styles.sceneCardFaces}>
-                      {flipping && <SceneRouteCover entry={before.entry} route={before.route} previous />}
-                      <SceneRouteCover entry={entry} route={route} priority={index < 3} />
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : <p className={styles.empty}>暂无可用路线</p>}
+          {routes.length > 0 ? (
+            <ul className={styles.sceneGrid} role="list" aria-label="路线" aria-busy={refreshing} aria-keyshortcuts="R" aria-description="按 R 键刷新路线"
+              onKeyDown={event => {
+                if (event.key.toLowerCase() !== 'r' || event.altKey || event.ctrlKey || event.metaKey || event.repeat || refreshing) return;
+                event.preventDefault();
+                const buttons = Array.from(event.currentTarget.querySelectorAll('button'));
+                focusAfterRefresh.current = buttons.findIndex(button => button === event.target);
+                refreshRoutes();
+              }}>
+              {routes.map(({ entry, route }, index) => {
+                const before = refreshResult?.previousCards[index];
+                const flipping = !!before && before.entry.image !== entry.image;
+                const isNew = newCovers?.has(entry.image);
+                const revealDelay = Math.floor(index / 3) * 96 + (index % 3) * 38;
+                return (
+                  <li key={entry.image} data-flipping={flipping || undefined} data-new-route={isNew || undefined}
+                    style={flipping ? { '--reveal-delay': `${revealDelay}ms` } as CSSProperties : undefined}>
+                    <button className={styles.sceneCard} type="button" aria-description={isNew ? '本次刷新换入的路线' : undefined} onClick={() => {
+                      onScrollTopChange(scrollRegion.current?.scrollTop ?? 0);
+                      onRouteClick(entry, route);
+                    }}>
+                      <span className={styles.sceneCardFaces}>
+                        {flipping && <SceneRouteCover entry={before.entry} route={before.route} previous />}
+                        <SceneRouteCover entry={entry} route={route} priority={index < 3} isNew={isNew} />
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className={styles.empty}>暂无可用路线</p>}
+        </div>
       </div>
     </main>
   );
