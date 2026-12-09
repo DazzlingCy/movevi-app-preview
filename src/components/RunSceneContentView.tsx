@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
+import { ArrowDown } from 'lucide-react';
 import { getNextRunScenePreviewEntries } from '../journey/runSceneTags';
 import { getSceneContentRoute, runSceneImage, type RunSceneMode, type SceneContent } from '../journey/runScenes';
 import type { JourneyRoute } from '../journey/types';
-import RunSceneFlatArtwork, { type RunSceneArtwork } from './RunSceneFlatArtwork';
+import RunSceneFlatArtwork, { RunSceneAthlete, type RunSceneArtwork } from './RunSceneFlatArtwork';
 import styles from './DailyRouteRecommendationsView.module.css';
 
 interface Props {
@@ -137,7 +138,7 @@ export default function RunSceneContentView({ scene, homeControls, scrollTop, on
       blockClick.current = true;
       if (deltaX > Math.abs(deltaY) * drawerSwipeAspect) {
         start.action = 'drawer';
-      } else if (deltaY > Math.abs(deltaX) && event.currentTarget.scrollTop <= 1) {
+      } else if (deltaY > Math.abs(deltaX) && (scrollRegion.current?.scrollTop ?? 0) <= 1) {
         start.action = 'refresh';
         setRefreshResult(null);
       }
@@ -167,13 +168,8 @@ export default function RunSceneContentView({ scene, homeControls, scrollTop, on
         {artwork && <RunSceneFlatArtwork mode={artwork.mode} image={`${artworkFolder}flat-${artwork.mode}.webp`} />}
       </div>
       <header className={styles.homeBar}>{homeControls}</header>
-      <div ref={scrollRegion} className={styles.content} style={pullStyle}
+      <div className={styles.content} style={pullStyle}
         data-pulling={pullDistance > 0 || undefined} data-refreshing={refreshing || undefined}
-        onScroll={event => {
-          const { scrollTop } = event.currentTarget;
-          event.currentTarget.toggleAttribute('data-scrolled', scrollTop > 1);
-          onScrollTopChange(scrollTop);
-        }}
         onPointerDown={event => {
           if (!event.isPrimary || event.button !== 0 || refreshing) return;
           blockClick.current = false;
@@ -183,49 +179,67 @@ export default function RunSceneContentView({ scene, homeControls, scrollTop, on
         onLostPointerCapture={event => { if (event.target === event.currentTarget) finishGesture(event); }}
         onClickCapture={event => { if (refreshing || (event.detail > 0 && blockClick.current)) event.stopPropagation(); }}>
         <span className="sr-only" role="status">{refreshing ? '正在更新路线' : refreshResult && '路线已更新'}</span>
-        <div className={styles.scenePullStatus} aria-hidden="true">
-          <img src={illustration} width="82" height="56" alt="" draggable={false} />
-          {(pullDistance > 0 || refreshing) && <span className={styles.scenePullCopy}>
-            {refreshing ? '正在更新路线' : pullDistance >= refreshDistance ? '松开刷新' : '下拉刷新'}
-            <span className={styles.scenePullMeter} />
-          </span>}
-        </div>
         <div className={styles.sceneLayout}>
-          <div className={styles.sceneIntro}>
-            <h1>{scene.label}</h1>
-            {artwork && <p>{artwork.description}</p>}
+          <div className={styles.sceneHero}>
+            <div className={styles.sceneIntro}>
+              <h1>{scene.label}</h1>
+              {artwork && <p>{artwork.description}</p>}
+            </div>
+            {artwork && <RunSceneAthlete mode={artwork.mode} />}
           </div>
-          {routes.length > 0 ? (
-            <ul className={styles.sceneGrid} role="list" aria-label="路线" aria-busy={refreshing} aria-keyshortcuts="R" aria-description="按 R 键刷新路线"
-              onKeyDown={event => {
-                if (event.key.toLowerCase() !== 'r' || event.altKey || event.ctrlKey || event.metaKey || event.repeat || refreshing) return;
-                event.preventDefault();
-                const buttons = Array.from(event.currentTarget.querySelectorAll('button'));
-                focusAfterRefresh.current = buttons.findIndex(button => button === event.target);
-                refreshRoutes();
-              }}>
-              {routes.map(({ entry, route }, index) => {
-                const before = refreshResult?.previousCards[index];
-                const flipping = !!before && before.entry.image !== entry.image;
-                const isNew = newCovers?.has(entry.image);
-                const revealDelay = Math.floor(index / 3) * 96 + (index % 3) * 38;
-                return (
-                  <li key={entry.image} data-flipping={flipping || undefined} data-new-route={isNew || undefined}
-                    style={flipping ? { '--reveal-delay': `${revealDelay}ms` } as CSSProperties : undefined}>
-                    <button className={styles.sceneCard} type="button" aria-description={isNew ? '本次刷新换入的路线' : undefined} onClick={() => {
-                      onScrollTopChange(scrollRegion.current?.scrollTop ?? 0);
-                      onRouteClick(entry, route);
-                    }}>
-                      <span className={styles.sceneCardFaces}>
-                        {flipping && <SceneRouteCover entry={before.entry} route={before.route} previous />}
-                        <SceneRouteCover entry={entry} route={route} priority={index < 3} isNew={isNew} />
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : <p className={styles.empty}>暂无可用路线</p>}
+          <div ref={scrollRegion} className={styles.sceneRoutes}
+            onScroll={event => {
+              const { scrollTop } = event.currentTarget;
+              event.currentTarget.toggleAttribute('data-scrolled', scrollTop > 1);
+              onScrollTopChange(scrollTop);
+            }}>
+            <div className={styles.scenePullStatus} aria-hidden="true">
+              <img src={illustration} width="82" height="56" alt="" draggable={false} />
+              {(pullDistance > 0 || refreshing) && <span className={styles.scenePullCopy}>
+                {refreshing ? '正在更新路线' : pullDistance >= refreshDistance ? '松开刷新' : '下拉刷新'}
+                <span className={styles.scenePullMeter} />
+              </span>}
+            </div>
+            <div className={styles.sceneRouteList}>
+              {routes.length > 0 ? (
+                <ul className={styles.sceneGrid} role="list" aria-label="路线" aria-busy={refreshing} aria-keyshortcuts="R" aria-description="按 R 键刷新路线"
+                  onKeyDown={event => {
+                    if (event.key.toLowerCase() !== 'r' || event.altKey || event.ctrlKey || event.metaKey || event.repeat || refreshing) return;
+                    event.preventDefault();
+                    const buttons = Array.from(event.currentTarget.querySelectorAll('button'));
+                    focusAfterRefresh.current = buttons.findIndex(button => button === event.target);
+                    refreshRoutes();
+                  }}>
+                  {routes.map(({ entry, route }, index) => {
+                    const before = refreshResult?.previousCards[index];
+                    const flipping = !!before && before.entry.image !== entry.image;
+                    const isNew = newCovers?.has(entry.image);
+                    const revealDelay = Math.floor(index / 3) * 96 + (index % 3) * 38;
+                    return (
+                      <li key={entry.image} data-flipping={flipping || undefined} data-new-route={isNew || undefined}
+                        style={flipping ? { '--reveal-delay': `${revealDelay}ms` } as CSSProperties : undefined}>
+                        <button className={styles.sceneCard} type="button" aria-description={isNew ? '本次刷新换入的路线' : undefined} onClick={() => {
+                          onScrollTopChange(scrollRegion.current?.scrollTop ?? 0);
+                          onRouteClick(entry, route);
+                        }}>
+                          <span className={styles.sceneCardFaces}>
+                            {flipping && <SceneRouteCover entry={before.entry} route={before.route} previous />}
+                            <SceneRouteCover entry={entry} route={route} priority={index < 3} isNew={isNew} />
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : <p className={styles.empty}>暂无可用路线</p>}
+              {routes.length > 0 && (
+                <p className={styles.sceneRefreshHint}>
+                  <ArrowDown aria-hidden="true" size={11} />
+                  下拉刷新
+                </p>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </main>

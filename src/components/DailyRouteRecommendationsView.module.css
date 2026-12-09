@@ -20,6 +20,7 @@
 .sceneHome {
   --scene-background-tone: hsl(var(--scene-background-hue) 30% 16%);
   --scene-background-glow: hsl(var(--scene-background-hue) 58% 70%);
+  --scene-backdrop-height: clamp(166px, calc((100% - var(--bottom-nav-height) - var(--bottom-nav-inset)) / 3 + 91px), 346px);
   --recommendation-bg: var(--scene-background-tone);
   --recommendation-accent: color-mix(in srgb, var(--scene-background-glow) 68%, white);
   --recommendation-muted: #e0e3e8;
@@ -33,6 +34,14 @@
   background-image: linear-gradient(180deg, var(--scene-background-tone) 16%,
     color-mix(in srgb, var(--scene-background-tone) 89%, var(--scene-background-glow)) 39%,
     color-mix(in srgb, var(--scene-background-tone) 47%, #080c15) 100%);
+}
+.sceneHome:has(.sceneFlatArtwork[data-mode='desk-break'])::before {
+  position: absolute;
+  inset: calc(var(--scene-backdrop-height) - 90px) 0 auto;
+  height: 160px;
+  background: radial-gradient(ellipse 100% 62% at 52% 46%, #c7aa7638, #b49c6b15 52%, transparent 84%);
+  pointer-events: none;
+  content: '';
 }
 .sceneHome :is(.homeBar, .content) { position: relative; z-index: 1; }
 .homeBar {
@@ -68,16 +77,14 @@
   min-height: 0;
   width: 100%;
   padding-inline: clamp(14px, 4vw, 20px);
-  padding-bottom: 16px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scroll-padding-block: 8px 16px;
-  scrollbar-width: none;
+  padding-bottom: 4px;
+  overflow: hidden;
   touch-action: pinch-zoom;
   touch-action: pan-down pinch-zoom;
 }
-.sceneHome .content[data-scrolled] { touch-action: pan-y pinch-zoom; }
-.sceneHome .content:is([data-pulling], [data-refreshing]) { overflow-y: hidden; }
+.sceneHome .content:has(.sceneRoutes[data-scrolled]),
+.sceneRoutes[data-scrolled] { touch-action: pan-y pinch-zoom; }
+.sceneHome .content:is([data-pulling], [data-refreshing]) .sceneRoutes { overflow-y: hidden; }
 
 @media (max-width: 539px) {
   .homeBar { padding-block-start: var(--home-toolbar-top-padding); }
@@ -265,17 +272,41 @@
   --scene-column-gap: clamp(8px, 2.3vw, 12px);
   --scene-row-gap: var(--scene-column-gap);
   display: grid;
-  flex: 1 0 auto;
-  grid-template-rows: minmax(80px, 1fr) minmax(calc(88px + var(--scene-row-gap)), 2fr);
+  flex: 1 1 0;
+  grid-template-rows: minmax(80px, 1fr) minmax(0, 2fr);
   gap: var(--scene-row-gap);
-  min-height: calc(168px + 2 * var(--scene-row-gap));
-  max-height: 656px;
-  transform: translateY(var(--scene-pull-offset));
-  transition: transform var(--scene-settle);
+  min-height: 0;
   user-select: none;
 }
-.sceneHome .content[data-pulling] :is(.scenePullStatus, .sceneLayout) { transition: none; }
+.sceneRoutes {
+  position: relative;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px 16px;
+  scrollbar-width: none;
+  touch-action: pinch-zoom;
+  touch-action: pan-down pinch-zoom;
+}
+.sceneRouteList {
+  display: grid;
+  grid-template-rows: minmax(calc(88px + var(--scene-row-gap)), 1fr) auto;
+  gap: var(--scene-row-gap);
+  min-height: 100%;
+  position: relative;
+  transform: translateY(var(--scene-pull-offset));
+  transition: transform var(--scene-settle);
+}
+.sceneHome .content[data-pulling] :is(.scenePullStatus, .sceneRouteList) { transition: none; }
+.sceneHero {
+  position: relative;
+  display: grid;
+  container-type: size;
+  overflow: clip;
+}
 .sceneIntro {
+  position: relative;
+  z-index: 1;
   align-self: end;
   max-inline-size: 64%;
   padding-block-end: 7px;
@@ -295,10 +326,33 @@
   font-weight: 500;
   line-height: 1.4;
 }
+.sceneRefreshHint {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  margin: 0;
+  color: #eef3ef;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-shadow: 0 1px 4px #081414;
+  pointer-events: none;
+}
+.sceneRefreshHint svg {
+  animation: sceneRefreshNudge 2.4s ease-in-out infinite;
+}
+@keyframes sceneRefreshNudge {
+  0%, 55%, 100% { transform: translateY(0); }
+  24% { transform: translateY(2px); }
+}
+.sceneHome .content:is([data-pulling], [data-refreshing]) .sceneRefreshHint {
+  visibility: hidden;
+}
 .sceneBackdrop {
   position: absolute;
   inset: 0 0 auto;
-  height: clamp(166px, calc((100% - var(--bottom-nav-height) - var(--bottom-nav-inset)) / 3 + 91px), 346px);
+  height: var(--scene-backdrop-height);
   overflow: hidden;
   isolation: isolate;
   background: radial-gradient(ellipse at 54% 42%,
@@ -309,20 +363,55 @@
 .sceneFlatArtwork {
   position: absolute;
   inset: 0;
-  transition: opacity .24s ease-out;
 }
-.sceneFlatArtwork :is(img, canvas) {
+.sceneFlatArtwork > :is(img, canvas) {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-.sceneFlatArtwork img {
+.sceneFlatBackground {
   height: 92%;
   object-fit: cover;
+  filter: saturate(.84) contrast(1.03);
   mask-image: linear-gradient(#000 49%, #000d 70%, #0007 90%, transparent);
 }
-.sceneHome:has(.content:is([data-pulling], [data-refreshing])) .sceneFlatArtwork { opacity: .36; }
+.sceneFlatArtwork[data-mode='desk-break'] > .sceneFlatBackground {
+  height: 89%;
+  mask-image: linear-gradient(#000 77%, #000f 81%, #000e 86%, #000a 92%, #0005 96%, transparent);
+}
+.sceneBackdrop:has(.sceneFlatArtwork[data-mode='desk-break']) {
+  mask-image: linear-gradient(#000 84%, #000e 89%, #0008 96%, transparent);
+}
+.sceneAthlete {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  width: 48%;
+  pointer-events: none;
+}
+.sceneAthlete[data-mode='incline-training'] {
+  inset-block-end: 20%;
+}
+.sceneAthleteFrame {
+  position: relative;
+  width: min(100%, 164px, 89cqh);
+  aspect-ratio: 212 / 236;
+}
+.sceneAthlete[data-mode='incline-training'] .sceneAthleteFrame {
+  width: min(100%, 164px, 71cqh);
+}
+.sceneAthlete :is(img, canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sceneAthlete[data-mode='weekend-at-home'] img {
+  transform: translate(-4.7%, -.85%);
+}
 .sceneBackdrop::after {
   position: absolute;
   inset: 0;
@@ -487,7 +576,8 @@
 
 .empty { margin: 0; padding: 28px 0; color: var(--recommendation-muted); text-align: center; }
 @media (prefers-reduced-motion: reduce) {
-  .action, .sceneLayout, .scenePullStatus, .sceneFlatArtwork { transition: none; }
+  .action, .sceneRouteList, .scenePullStatus { transition: none; }
+  .sceneRefreshHint svg,
   .sceneHome .content[data-refreshing] .scenePullStatus img,
   .sceneHome .content[data-refreshing] .scenePullMeter::before,
   .sceneGrid > li[data-flipping] :is(.sceneCard, .sceneCardFaces, .sceneCover),
