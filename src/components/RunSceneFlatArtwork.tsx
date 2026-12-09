@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { runSceneAthleteImage, type RunSceneArtwork } from '../journey/runSceneArtwork';
 import styles from './DailyRouteRecommendationsView.module.css';
 
-export type RunSceneArtwork = 'desk-break' | 'weekend-at-home' | 'incline-training';
+export type { RunSceneArtwork } from '../journey/runSceneArtwork';
 type Point = readonly [number, number];
 
 const sceneCrop = {
@@ -264,85 +265,39 @@ export default function RunSceneFlatArtwork({ mode, image }: FlatArtworkProps) {
 }
 
 function AthleteMotion({ mode }: { mode: RunSceneArtwork }) {
-  const surface = useRef<HTMLCanvasElement>(null);
-  const [playback, setPlayback] = useState<'poster' | 'canvas' | 'image'>('poster');
-  const motionSource = `${import.meta.env.BASE_URL}images/run-scenes/athlete-${mode}`;
-  const atlasSource = `${import.meta.env.BASE_URL}images/run-scenes/atlases/${mode}`;
+  const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
+  const [animate, setAnimate] = useState(() => !window.matchMedia(reducedMotionQuery).matches);
+  const [readySource, setReadySource] = useState<string>();
+  const imageRef = useRef<HTMLImageElement>(null);
+  const animatedSource = runSceneAthleteImage(mode);
+  const ready = readySource === animatedSource;
 
   useEffect(() => {
-    const canvas = surface.current;
-    if (!canvas) return;
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const touchScreen = window.matchMedia('(pointer: coarse)');
-    let pending: AbortController | undefined;
-    let stopPlayback: (() => void) | undefined;
-    const stop = () => {
-      pending?.abort();
-      stopPlayback?.();
-      stopPlayback = undefined;
-    };
+    const motion = window.matchMedia(reducedMotionQuery);
     const sync = () => {
-      stop();
-      setPlayback('poster');
-      // Touch screens request the original full-resolution loop directly.
-      // Skip importing Three.js and downloading the desktop atlas.
-      if (motion.matches || touchScreen.matches) return;
-      const attempt = new AbortController();
-      pending = attempt;
-      void import('./runSceneAthleteRenderer')
-        .then(({ playRunSceneAthlete }) => {
-          attempt.signal.throwIfAborted();
-          return playRunSceneAthlete(canvas, atlasSource, attempt.signal);
-        })
-        .then(dispose => {
-          if (attempt.signal.aborted) {
-            dispose();
-            return;
-          }
-          stopPlayback = dispose;
-          setPlayback('canvas');
-        })
-        .catch(() => {
-          if (!attempt.signal.aborted) {
-            attempt.abort();
-            setPlayback('image');
-          }
-        });
-    };
-    const loseContext = (event: Event) => {
-      event.preventDefault();
-      stop();
-      setPlayback(motion.matches ? 'poster' : 'image');
+      setAnimate(!motion.matches);
+      if (motion.matches) setReadySource(undefined);
     };
     motion.addEventListener('change', sync);
-    touchScreen.addEventListener('change', sync);
-    canvas.addEventListener('webglcontextlost', loseContext);
-    canvas.addEventListener('webglcontextrestored', sync);
     sync();
-    return () => {
-      stop();
-      motion.removeEventListener('change', sync);
-      touchScreen.removeEventListener('change', sync);
-      canvas.removeEventListener('webglcontextlost', loseContext);
-      canvas.removeEventListener('webglcontextrestored', sync);
-    };
-  }, [atlasSource]);
+    return () => motion.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (animate && imageRef.current?.complete && imageRef.current.naturalWidth > 0) {
+      setReadySource(animatedSource);
+    }
+  }, [animate, animatedSource]);
 
   return <>
-    <canvas ref={surface} className={styles.sceneAthletePlayback} data-active={playback === 'canvas' || undefined} />
-    {playback !== 'canvas' && (
-      <picture>
-        <source media="(prefers-reduced-motion: reduce)" srcSet={`${motionSource}-still.webp`} />
-        <source media="(pointer: coarse)" srcSet={`${motionSource}.webp`} />
-        <img
-          src={`${motionSource}${playback === 'poster' ? '-still' : ''}.webp`}
-          width={318}
-          height={354}
-          alt=""
-          decoding="async"
-          draggable={false}
-        />
-      </picture>
+    {(!animate || !ready) && (
+      <img src={runSceneAthleteImage(mode, true)} width={318} height={354} alt=""
+        decoding="async" fetchPriority="high" draggable={false} />
+    )}
+    {animate && (
+      <img key={animatedSource} ref={imageRef} src={animatedSource} className={styles.sceneAthleteMotion} data-ready={ready || undefined}
+        width={318} height={354} alt="" decoding="async" draggable={false}
+        onLoad={() => setReadySource(animatedSource)} onError={() => setReadySource(undefined)} />
     )}
   </>;
 }

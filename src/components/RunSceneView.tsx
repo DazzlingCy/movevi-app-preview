@@ -1,14 +1,15 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { Armchair, Check, GalleryHorizontalEnd, House, TrendingUp } from 'lucide-react';
 import { CITY_CARD_MODE_LABEL, type RunSceneMode } from '../journey/runScenes';
 import { RUN_SCENE_SIDEBAR_TAGS, type RunSceneChoice } from '../journey/runSceneTags';
+import { prefetchRunSceneAthlete } from '../journey/runSceneArtwork';
 import styles from './RunSceneView.module.css';
 
 const tagArtwork = {
   'purpose:改善久坐状态': { Icon: Armchair, cover: 'desk-break' },
   'lifestyle:周末居家': { Icon: House, cover: 'weekend-at-home' },
   'training:坡度训练': { Icon: TrendingUp, cover: 'incline-training' },
-};
+} as const;
 
 interface Props {
   selection: RunSceneMode | null;
@@ -23,6 +24,9 @@ export default function RunSceneView({ selection, cityAccent, onSelect, onClose 
   const swipeDismissed = useRef(false);
   const themeColor = selection ? `hsl(${selection.backdropHue} 50% 36%)` : cityAccent;
   useLayoutEffect(() => headingRef.current?.focus({ preventScroll: true }), []);
+  useEffect(() => {
+    for (const { cover } of Object.values(tagArtwork)) prefetchRunSceneAthlete(cover);
+  }, []);
 
   return (
     <div id="run-scene-content" className={styles.page} role="dialog" aria-modal="true" aria-labelledby="run-scene-title"
@@ -62,7 +66,11 @@ export default function RunSceneView({ selection, cityAccent, onSelect, onClose 
               const { Icon, cover } = tagArtwork[key];
               const active = selection?.id === mode.id;
               return (
-                <button key={key} className={styles.tagCard} type="button" aria-pressed={active} onClick={() => onSelect(mode)}>
+                <button key={key} className={styles.tagCard} type="button" aria-pressed={active}
+                  onPointerDown={event => {
+                    if (event.isPrimary && event.button === 0) prefetchRunSceneAthlete(cover, true);
+                  }}
+                  onClick={() => { prefetchRunSceneAthlete(cover, true); onSelect(mode); }}>
                   <img className={styles.tagCover} src={`${import.meta.env.BASE_URL}images/run-scenes/mode-covers/${cover}.webp`} alt="" decoding="async" />
                   <span className={styles.tagLabel}><Icon size={19} aria-hidden="true" />{label}</span>
                   {active && <Check className={styles.tagSelection} size={24} aria-hidden="true" />}
