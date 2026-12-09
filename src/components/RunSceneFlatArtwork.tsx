@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styles from './DailyRouteRecommendationsView.module.css';
 
 export type RunSceneArtwork = 'desk-break' | 'weekend-at-home' | 'incline-training';
@@ -263,9 +263,80 @@ export default function RunSceneFlatArtwork({ mode, image }: FlatArtworkProps) {
   );
 }
 
+function AthleteMotion({ mode }: { mode: RunSceneArtwork }) {
+  const surface = useRef<HTMLCanvasElement>(null);
+  const [playback, setPlayback] = useState<'poster' | 'three' | 'image'>('poster');
+  const motionSource = `${import.meta.env.BASE_URL}images/run-scenes/athlete-${mode}`;
+  const atlasSource = `${import.meta.env.BASE_URL}images/run-scenes/atlases/${mode}`;
+
+  useEffect(() => {
+    const canvas = surface.current;
+    if (!canvas) return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let pending: AbortController | undefined;
+    let stopPlayback: (() => void) | undefined;
+    const stop = () => {
+      pending?.abort();
+      stopPlayback?.();
+      stopPlayback = undefined;
+    };
+    const sync = () => {
+      stop();
+      setPlayback('poster');
+      if (motion.matches) return;
+      const attempt = new AbortController();
+      pending = attempt;
+      void import('./runSceneAthleteRenderer')
+        .then(({ playRunSceneAthlete }) => {
+          attempt.signal.throwIfAborted();
+          return playRunSceneAthlete(canvas, atlasSource, attempt.signal);
+        })
+        .then(dispose => {
+          if (attempt.signal.aborted) {
+            dispose();
+            return;
+          }
+          stopPlayback = dispose;
+          setPlayback('three');
+        })
+        .catch(() => {
+          if (!attempt.signal.aborted) setPlayback('image');
+        });
+    };
+    const loseContext = (event: Event) => {
+      event.preventDefault();
+      stop();
+      setPlayback(motion.matches ? 'poster' : 'image');
+    };
+    motion.addEventListener('change', sync);
+    canvas.addEventListener('webglcontextlost', loseContext);
+    canvas.addEventListener('webglcontextrestored', sync);
+    sync();
+    return () => {
+      stop();
+      motion.removeEventListener('change', sync);
+      canvas.removeEventListener('webglcontextlost', loseContext);
+      canvas.removeEventListener('webglcontextrestored', sync);
+    };
+  }, [atlasSource]);
+
+  return <>
+    <canvas ref={surface} className={styles.sceneAthletePlayback} data-active={playback === 'three' || undefined} />
+    {playback !== 'three' && (
+      <img
+        src={`${motionSource}${playback === 'poster' ? '-still' : ''}.webp`}
+        width={318}
+        height={354}
+        alt=""
+        decoding="async"
+        draggable={false}
+      />
+    )}
+  </>;
+}
+
 export function RunSceneAthlete({ mode }: { mode: RunSceneArtwork }) {
   const equipment = useRef<HTMLCanvasElement>(null);
-  const motionSource = `${import.meta.env.BASE_URL}images/run-scenes/athlete-${mode}`;
 
   useEffect(() => {
     const canvas = equipment.current;
@@ -313,10 +384,7 @@ export function RunSceneAthlete({ mode }: { mode: RunSceneArtwork }) {
     <div className={styles.sceneAthlete} data-mode={mode} aria-hidden="true">
       <div className={styles.sceneAthleteFrame}>
         <canvas ref={equipment} width={212} height={236} />
-        <picture>
-          <source media="(prefers-reduced-motion: reduce)" srcSet={`${motionSource}-still.webp`} />
-          <img src={`${motionSource}.webp`} width={318} height={354} alt="" decoding="async" draggable={false} />
-        </picture>
+        <AthleteMotion mode={mode} />
       </div>
     </div>
   );
