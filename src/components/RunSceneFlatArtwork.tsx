@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { playRunSceneAthleteMobile } from './runSceneAthleteMobile';
 import styles from './DailyRouteRecommendationsView.module.css';
 
 export type RunSceneArtwork = 'desk-break' | 'weekend-at-home' | 'incline-training';
@@ -274,7 +273,7 @@ function AthleteMotion({ mode }: { mode: RunSceneArtwork }) {
     const canvas = surface.current;
     if (!canvas) return;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const useMobileSprite = window.matchMedia('(pointer: coarse)').matches;
+    const touchScreen = window.matchMedia('(pointer: coarse)');
     let pending: AbortController | undefined;
     let stopPlayback: (() => void) | undefined;
     const stop = () => {
@@ -285,16 +284,16 @@ function AthleteMotion({ mode }: { mode: RunSceneArtwork }) {
     const sync = () => {
       stop();
       setPlayback('poster');
-      if (motion.matches) return;
+      // Touch screens request the original full-resolution loop directly.
+      // Skip importing Three.js and downloading the desktop atlas.
+      if (motion.matches || touchScreen.matches) return;
       const attempt = new AbortController();
       pending = attempt;
-      const animation = useMobileSprite
-        ? playRunSceneAthleteMobile(canvas, atlasSource, attempt.signal)
-        : import('./runSceneAthleteRenderer').then(({ playRunSceneAthlete }) => {
-            attempt.signal.throwIfAborted();
-            return playRunSceneAthlete(canvas, atlasSource, attempt.signal);
-          });
-      void animation
+      void import('./runSceneAthleteRenderer')
+        .then(({ playRunSceneAthlete }) => {
+          attempt.signal.throwIfAborted();
+          return playRunSceneAthlete(canvas, atlasSource, attempt.signal);
+        })
         .then(dispose => {
           if (attempt.signal.aborted) {
             dispose();
@@ -316,12 +315,14 @@ function AthleteMotion({ mode }: { mode: RunSceneArtwork }) {
       setPlayback(motion.matches ? 'poster' : 'image');
     };
     motion.addEventListener('change', sync);
+    touchScreen.addEventListener('change', sync);
     canvas.addEventListener('webglcontextlost', loseContext);
     canvas.addEventListener('webglcontextrestored', sync);
     sync();
     return () => {
       stop();
       motion.removeEventListener('change', sync);
+      touchScreen.removeEventListener('change', sync);
       canvas.removeEventListener('webglcontextlost', loseContext);
       canvas.removeEventListener('webglcontextrestored', sync);
     };
@@ -330,14 +331,18 @@ function AthleteMotion({ mode }: { mode: RunSceneArtwork }) {
   return <>
     <canvas ref={surface} className={styles.sceneAthletePlayback} data-active={playback === 'canvas' || undefined} />
     {playback !== 'canvas' && (
-      <img
-        src={`${motionSource}${playback === 'poster' ? '-still' : ''}.webp`}
-        width={318}
-        height={354}
-        alt=""
-        decoding="async"
-        draggable={false}
-      />
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcSet={`${motionSource}-still.webp`} />
+        <source media="(pointer: coarse)" srcSet={`${motionSource}.webp`} />
+        <img
+          src={`${motionSource}${playback === 'poster' ? '-still' : ''}.webp`}
+          width={318}
+          height={354}
+          alt=""
+          decoding="async"
+          draggable={false}
+        />
+      </picture>
     )}
   </>;
 }

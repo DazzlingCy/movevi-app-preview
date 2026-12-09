@@ -1,7 +1,6 @@
 """Pack the approved transparent loops for the Three.js preview (Pillow required)."""
 
 import json
-import sys
 from pathlib import Path
 
 from PIL import Image, ImageSequence
@@ -11,29 +10,6 @@ ASSETS = Path(__file__).resolve().parents[1] / "public/images/run-scenes"
 SIZE = (256, 285)
 TEXTURE_EDGE = 2048
 GUTTER = 1
-MOBILE_SIZE = (144, 160)
-
-
-def pack_mobile(mode):
-    with Image.open(ASSETS / f"athlete-{mode}.webp") as clip:
-        frames, durations = [], []
-        for index, frame in enumerate(ImageSequence.Iterator(clip)):
-            frame.load()
-            if index % 2 == 0:
-                frames.append(frame.convert("RGBA").resize(MOBILE_SIZE, Image.Resampling.LANCZOS))
-                durations.append(0)
-            durations[-1] += frame.info["duration"]
-    width, height = MOBILE_SIZE
-    columns = min(10, len(frames))
-    rows = (len(frames) + columns - 1) // columns
-    sheet = Image.new("RGBA", (columns * width, rows * height))
-    for index, frame in enumerate(frames):
-        sheet.paste(frame, ((index % columns) * width, (index // columns) * height))
-    destination = ASSETS / "atlases" / mode
-    destination.mkdir(parents=True, exist_ok=True)
-    sheet.save(destination / "mobile.webp", quality=78, method=6)
-    data = {"width": width, "height": height, "columns": columns, "durations": durations}
-    (destination / "mobile.json").write_text(json.dumps(data, separators=(",", ":")) + "\n", encoding="utf-8")
 
 
 def pack(mode):
@@ -76,6 +52,4 @@ def pack(mode):
 
 if __name__ == "__main__":
     for scene in ("desk-break", "weekend-at-home", "incline-training"):
-        if "--mobile-only" not in sys.argv[1:]:
-            pack(scene)
-        pack_mobile(scene)
+        pack(scene)
