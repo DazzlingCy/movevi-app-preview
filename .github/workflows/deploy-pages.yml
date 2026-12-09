@@ -45,7 +45,7 @@ jobs:
         run: |
           find dist/video -type f ! -name 'open-trail-demo.*' ! -name 'panul-trail-demo.*' -delete
           find dist/video -type d -empty -delete
-          find dist/images -type f ! -path 'dist/images/welfare/*' ! -path 'dist/images/run-scenes/*' ! -path 'dist/images/journey/mileage-profile-avatar.webp' -delete
+          find dist/images -type f ! -path 'dist/images/welfare/*' ! -path 'dist/images/run-scenes/*' ! -path 'dist/images/recommendations/list/*' ! -path 'dist/images/journey/mileage-profile-avatar.webp' -delete
           find dist/images -mindepth 1 -type d -empty -delete
 
       - name: Package lossless HLS for iPhone Safari

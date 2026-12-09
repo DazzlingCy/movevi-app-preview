@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { playRunSceneAthleteMobile } from './runSceneAthleteMobile';
 import styles from './DailyRouteRecommendationsView.module.css';
 
 export type RunSceneArtwork = 'desk-break' | 'weekend-at-home' | 'incline-training';
@@ -265,7 +266,7 @@ export default function RunSceneFlatArtwork({ mode, image }: FlatArtworkProps) {
 
 function AthleteMotion({ mode }: { mode: RunSceneArtwork }) {
   const surface = useRef<HTMLCanvasElement>(null);
-  const [playback, setPlayback] = useState<'poster' | 'three' | 'image'>('poster');
+  const [playback, setPlayback] = useState<'poster' | 'canvas' | 'image'>('poster');
   const motionSource = `${import.meta.env.BASE_URL}images/run-scenes/athlete-${mode}`;
   const atlasSource = `${import.meta.env.BASE_URL}images/run-scenes/atlases/${mode}`;
 
@@ -273,6 +274,7 @@ function AthleteMotion({ mode }: { mode: RunSceneArtwork }) {
     const canvas = surface.current;
     if (!canvas) return;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const useMobileSprite = window.matchMedia('(pointer: coarse)').matches;
     let pending: AbortController | undefined;
     let stopPlayback: (() => void) | undefined;
     const stop = () => {
@@ -286,21 +288,26 @@ function AthleteMotion({ mode }: { mode: RunSceneArtwork }) {
       if (motion.matches) return;
       const attempt = new AbortController();
       pending = attempt;
-      void import('./runSceneAthleteRenderer')
-        .then(({ playRunSceneAthlete }) => {
-          attempt.signal.throwIfAborted();
-          return playRunSceneAthlete(canvas, atlasSource, attempt.signal);
-        })
+      const animation = useMobileSprite
+        ? playRunSceneAthleteMobile(canvas, atlasSource, attempt.signal)
+        : import('./runSceneAthleteRenderer').then(({ playRunSceneAthlete }) => {
+            attempt.signal.throwIfAborted();
+            return playRunSceneAthlete(canvas, atlasSource, attempt.signal);
+          });
+      void animation
         .then(dispose => {
           if (attempt.signal.aborted) {
             dispose();
             return;
           }
           stopPlayback = dispose;
-          setPlayback('three');
+          setPlayback('canvas');
         })
         .catch(() => {
-          if (!attempt.signal.aborted) setPlayback('image');
+          if (!attempt.signal.aborted) {
+            attempt.abort();
+            setPlayback('image');
+          }
         });
     };
     const loseContext = (event: Event) => {
@@ -321,8 +328,8 @@ function AthleteMotion({ mode }: { mode: RunSceneArtwork }) {
   }, [atlasSource]);
 
   return <>
-    <canvas ref={surface} className={styles.sceneAthletePlayback} data-active={playback === 'three' || undefined} />
-    {playback !== 'three' && (
+    <canvas ref={surface} className={styles.sceneAthletePlayback} data-active={playback === 'canvas' || undefined} />
+    {playback !== 'canvas' && (
       <img
         src={`${motionSource}${playback === 'poster' ? '-still' : ''}.webp`}
         width={318}

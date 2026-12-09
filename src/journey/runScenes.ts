@@ -35,7 +35,8 @@ export const CITY_CARD_MODE_LABEL = '城市卡片';
 export function runSceneImage(entry: Pick<SceneCover, 'image' | 'coverImage'>, size: 'cover' | 'thumbnail' | 'card' = 'cover') {
   if (entry.coverImage) {
     const routeSize = size === 'card' ? 'list' : size === 'cover' ? 'feature' : 'thumbnail';
-    return resolveRecommendationCover(entry.coverImage, routeSize) ?? entry.coverImage;
+    const base = size === 'card' ? import.meta.env?.BASE_URL ?? './' : undefined;
+    return resolveRecommendationCover(entry.coverImage, routeSize, base) ?? entry.coverImage;
   }
   const folder = size === 'thumbnail' ? 'images/run-scenes/thumbnails/' : 'images/run-scenes/';
   return import.meta.env.BASE_URL + folder + entry.image + '.webp';

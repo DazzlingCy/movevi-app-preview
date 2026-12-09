@@ -6,6 +6,7 @@ import { LOCAL_IMAGE_MANIFEST } from '../data/localImageManifest';
 import { ROUTE_COVERS } from '../data/routeCovers';
 import { CITIES } from '../data/cities';
 import { getRouteRunners } from '../data/routeRunners';
+import { runSceneImage } from './runScenes';
 import { cityCoverPath, recommendationCoverPath, resolveLocalImage } from '../lib/localImages';
 
 test('all default route covers, city covers and runner portraits have bundled files', () => {
@@ -40,4 +41,11 @@ test('image paths work under GitHub Pages subpaths without rewriting custom imag
   assert.equal(resolveLocalImage(original, './'), `./${LOCAL_IMAGE_MANIFEST[original]}`);
   assert.equal(resolveLocalImage('https://example.com/custom.jpg'), 'https://example.com/custom.jpg');
   assert.equal(resolveLocalImage(undefined), undefined);
+});
+
+test('running scene cards use the small same-origin image variant', () => {
+  const source = Object.values(ROUTE_COVERS)[0][0].src;
+  const path = recommendationCoverPath(LOCAL_IMAGE_MANIFEST[source], 'list');
+  assert.equal(runSceneImage({ image: 'route', coverImage: source }, 'card'), `./${path}`);
+  assert.ok(existsSync(resolve('public', path)));
 });

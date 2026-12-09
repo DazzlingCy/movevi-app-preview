@@ -1173,8 +1173,6 @@ body { background: var(--bg); }
 }
 .destination-card { height: auto; min-height: 0; border: 0; border-radius: 23px 23px 0 0; background: #111216; box-shadow: none; }
 .destination-card__photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: saturate(.86) brightness(.64) contrast(1); transform: scale(1.015); }
-.destination-card__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 52%; opacity: 0; pointer-events: none; filter: saturate(.92) brightness(.64) contrast(1.04); transform: scale(1.025); transition: opacity .28s ease; }
-.destination-card__video.is-ready { opacity: 1; animation: destinationVideoReveal .42s ease both; }
 .page--home .destination-upcoming-card__status { left: 18px; right: auto; }
 .page--home:not(:has(.destination-carousel.is-browsing)) .destination-journey-card.is-active :is(.destination-upcoming-card__status,.destination-card__new) { top:calc(max(12px,env(safe-area-inset-top,0px)) + 56px); }
 .destination-card__new { z-index:3; top:14px; right:14px; padding:2px 7px; font-size:10px; line-height:14px; }
@@ -1182,10 +1180,6 @@ body { background: var(--bg); }
   background:
     linear-gradient(180deg, rgba(3,4,7,.02) 0%, rgba(3,4,7,.16) 42%, #13141b 100%),
     linear-gradient(90deg, rgba(3,4,7,.18), transparent 58%);
-}
-@keyframes destinationVideoReveal { from { opacity: 0; transform: scale(1.035); } to { opacity: 1; transform: scale(1.018); } }
-@media (prefers-reduced-motion: reduce) {
-  .destination-card__video.is-ready { animation: none; transform: scale(1.018); }
 }
 .destination-card__kicker { color: rgba(255,255,255,.62); font-weight: 500; }
 .destination-card h2 { font-size: 48px; font-weight: 600; letter-spacing: -.065em; }

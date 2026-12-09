@@ -101,12 +101,6 @@ const JOURNEY_CITY_IMAGES: Record<string, string> = {
   toronto: 'https://images.unsplash.com/photo-1517935706615-2717063c2225?auto=format&fit=crop&q=80&w=1200'
 };
 
-const JOURNEY_CITY_VIDEOS: Partial<Record<string, string>> = {
-  tokyo: 'https://videos.pexels.com/video-files/11720138/11720138-hd_1280_720_30fps.mp4',
-  paris: 'https://videos.pexels.com/video-files/20046743/20046743-hd_1280_720_60fps.mp4',
-  'new-york': 'https://videos.pexels.com/video-files/37898785/16079913_4094_2160_30fps.mp4'
-};
-
 const CITY_RUNNER_COUNTS: Record<string, number> = {
   hangzhou: 18642,
   beijing: 28376,
@@ -130,14 +124,10 @@ const CITY_RUNNER_COUNTS: Record<string, number> = {
   toronto: 14635
 };
 
-const DEFAULT_JOURNEY_CITY_VIDEO = JOURNEY_CITY_VIDEOS.tokyo!;
-
 const cityImageSource = (city: JourneyCity) => JOURNEY_CITY_IMAGES[city.id]
   ?? CITIES.find(item => item.name === city.name || item.englishName === city.englishName)?.image
   ?? 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&q=80&w=1200';
 const cityImageFor = (city: JourneyCity) => resolveLocalImage(cityImageSource(city))!;
-
-const cityVideoFor = (city: JourneyCity) => JOURNEY_CITY_VIDEOS[city.id] ?? DEFAULT_JOURNEY_CITY_VIDEO;
 
 const toLegacyCity = (city: JourneyCity, state: JourneyState): CityData => {
   const completed = getCompletedRouteIds(state, city.id).length;
@@ -333,71 +323,26 @@ function HomeQuickActions({ deviceConnected, onDevice, onLegacyFeature }: Pick<H
   );
 }
 
-function CityVideoPreview({ src }: { src: string }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [playing, setPlaying] = useState(false);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    const frame = requestAnimationFrame(() => {
-      video.muted = true;
-      video.src = src;
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      if (!video.hasAttribute('src')) return;
-      video.pause();
-      video.removeAttribute('src');
-      video.load();
-    };
-  }, [src]);
-
-  return (
-    <video
-      ref={videoRef}
-      className={`destination-card__video${playing ? ' is-ready' : ''}`}
-      autoPlay
-      muted
-      loop
-      playsInline
-      crossOrigin="anonymous"
-      disablePictureInPicture
-      tabIndex={-1}
-      aria-hidden="true"
-      onPlaying={() => setPlaying(true)}
-      onError={() => setPlaying(false)}
-    />
-  );
-}
-
-function HomeCityCover({ city, priority, className = 'destination-card__photo', video }: {
+function HomeCityCover({ city, priority, className = 'destination-card__photo' }: {
   city: JourneyCity;
   priority: 'high' | 'low';
   className?: string;
-  video?: string;
 }) {
-  const [imageSettled, setImageSettled] = useState(false);
   const [retryOriginal, setRetryOriginal] = useState(false);
   const original = cityImageFor(city);
   const cover = resolveCityCover(cityImageSource(city), 'cover');
 
   return (
-    <>
-      <img
-        className={className}
-        src={retryOriginal ? original : cover}
-        fetchPriority={priority}
-        decoding="async"
-        alt=""
-        onLoad={() => setImageSettled(true)}
-        onError={() => {
-          if (!retryOriginal && cover !== original) setRetryOriginal(true);
-          else setImageSettled(true);
-        }}
-      />
-      {imageSettled && video && <CityVideoPreview src={video} />}
-    </>
+    <img
+      className={className}
+      src={retryOriginal ? original : cover}
+      fetchPriority={priority}
+      decoding="async"
+      alt=""
+      onError={() => {
+        if (!retryOriginal && cover !== original) setRetryOriginal(true);
+      }}
+    />
   );
 }
 
@@ -910,7 +855,6 @@ function HomePage({ state, newCityIds, recommendations, todayExercise, dailyGoal
                     {showCover && <HomeCityCover
                       city={item}
                       priority={coverPriority}
-                      video={itemStatus === 'current' && item.id === city.id ? cityVideoFor(item) : undefined}
                     />}
                     <div className="destination-card__overlay" />
                     {isNew && <span className="city-new-badge destination-card__new" aria-hidden="true">NEW</span>}

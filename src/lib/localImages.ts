@@ -24,9 +24,9 @@ export function recommendationCoverPath(localPath: string, size: RouteCoverSize)
   return `images/recommendations/${size}/${coverName(localPath)}.webp`;
 }
 
-export function resolveRecommendationCover(src: string | undefined, size: RouteCoverSize): string | undefined {
+export function resolveRecommendationCover(src: string | undefined, size: RouteCoverSize, base = mediaBase): string | undefined {
   const localPath = src && LOCAL_IMAGE_MANIFEST[src];
-  return localPath ? `${mediaBase}${recommendationCoverPath(localPath, size)}` : src;
+  return localPath ? `${base}${recommendationCoverPath(localPath, size)}` : src;
 }
 
 export function cityCoverPath(localPath: string, size: CityCoverSize): string {
