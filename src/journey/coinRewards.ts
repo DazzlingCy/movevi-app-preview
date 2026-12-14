@@ -9,9 +9,9 @@ export const COINS_PER_YUAN = 20_000;
 export const COINS_PER_CENT = COINS_PER_YUAN / 100;
 // Transactions made before the price change retain their original amounts.
 const PREVIOUS_COINS_PER_CENT = 100;
-const PREVIOUS_FIRST_PRIZE_CENTS = 2_460;
-const PREVIOUS_FOURTH_PRIZE_CENTS = 266;
-const LEGACY_SIXTH_PRIZE_CENTS = 6;
+// Draws saved without a payout used the original amounts, in prize order.
+const LEGACY_DRAW_CENTS = [1_660, 1_260, 660, 266, 166, 6];
+const PREVIOUS_POOL_CENTS = [1_660, 1_260, 660, 240, 166, 1];
 const PREVIOUS_MEDAL_EXCHANGE_RATE = 1_000;
 const MEDAL_DRAW_LEDGER_COSTS = [MEDAL_LOTTERY_DRAW_COST, 1_000, 5_000];
 export const MILEAGE_REWARDS = [{ goal: 1, coins: 120 }, { goal: 2, coins: 100 }, { goal: 3, coins: 80 }] as const;
@@ -161,9 +161,9 @@ export function getMedalLotteryDayStock(ledger: CoinLedger, at: number) {
 }
 
 export function formatMedalDrawPrize(entry: MedalDrawEntry) {
-  const { level } = MEDAL_LOTTERY_PRIZES[entry.prizeIndex];
-  const cents = entry.prizeCents ?? (level === '四等奖' ? PREVIOUS_FOURTH_PRIZE_CENTS
-    : level === '六等奖' ? LEGACY_SIXTH_PRIZE_CENTS : medalPrizeCents(entry.prizeIndex));
+  const prize = MEDAL_LOTTERY_PRIZES[entry.prizeIndex];
+  if (entry.prizeCents === prize.cents) return `${prize.amount} ${prize.unit}`;
+  const cents = entry.prizeCents ?? LEGACY_DRAW_CENTS[entry.prizeIndex];
   return cents < 100 ? `${cents} 分` : `${cents / 100} 元`;
 }
 
@@ -349,8 +349,9 @@ export function readCoinLedger(raw: string | null): CoinLedger {
           : entry.kind === 'medal-draw' ? MEDAL_DRAW_LEDGER_COSTS.includes(entry.coins) && Number.isInteger(entry.prizeIndex)
             && entry.prizeIndex >= 0 && entry.prizeIndex < MEDAL_LOTTERY_PRIZES.length
             && (entry.prizeCents === undefined || entry.prizeCents === medalPrizeCents(entry.prizeIndex)
-              || (MEDAL_LOTTERY_PRIZES[entry.prizeIndex].level === '一等奖' && entry.prizeCents === PREVIOUS_FIRST_PRIZE_CENTS)
-              || (MEDAL_LOTTERY_PRIZES[entry.prizeIndex].level === '四等奖' && entry.prizeCents === PREVIOUS_FOURTH_PRIZE_CENTS))
+              || entry.prizeCents === PREVIOUS_POOL_CENTS[entry.prizeIndex]
+              || entry.prizeCents === LEGACY_DRAW_CENTS[entry.prizeIndex]
+              || (entry.prizeIndex === 0 && entry.prizeCents === 2_460))
           : entry.kind === 'medal-exchange' ? validMedals(entry.medals) && entry.medals.length > 0
             && [COINS_PER_LANDMARK_MEDAL, PREVIOUS_MEDAL_EXCHANGE_RATE].some(rate => entry.coins === entry.medals.length * rate)
             && entry.medals.every(medal => !medalIds.has(medal.id))

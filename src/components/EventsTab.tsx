@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type CSSProperties } from 'react';
 import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, Coins, Footprints, Gift, Globe2, Route, Sparkle, Users, Wallet, X } from 'lucide-react';
 import { COINS_PER_CENT, COINS_PER_YUAN, DAILY_COIN_CAP, MAX_WITHDRAWAL_CENTS, MILEAGE_REWARDS, ROUTE_REWARDS, STARTER_COIN_REWARDS, WITHDRAWAL_TIERS, cashChange, coinChange, formatCashValue, parseWithdrawalCents, quoteCashExchange, type CoinEntry, type CoinTrack, type WithdrawalTier } from '../journey/coinRewards';
-import { COIN_LOTTERY_NAME, COINS_PER_LANDMARK_MEDAL, MEDAL_LOTTERY_DRAW_COST } from '../journey/medalLottery';
+import { COIN_LOTTERY_NAME, COINS_PER_LANDMARK_MEDAL, MEDAL_LOTTERY_DRAW_COST, medalPrizeCents } from '../journey/medalLottery';
 import { MILEAGE_TEAM_NAME, MILEAGE_TEAM_TIERS } from '../journey/mileageTeams';
 import type { useCoinRewards } from '../journey/useCoinRewards';
 import Modal from './journey/Modal';
@@ -36,7 +36,7 @@ const coinHistoryExamples = [
   { title: '金币兑换现金', delta: -1_000 },
 ];
 const cashHistoryExamples = [
-  { title: '幸运大转盘中奖', delta: 166 },
+  { title: '幸运大转盘中奖', delta: medalPrizeCents(4) },
   { title: '金币兑换现金', delta: 80 },
   { title: '微信提现', delta: -20 },
   { title: '金币兑换现金', delta: 100 },
