@@ -105,7 +105,7 @@ body:has(.page) { --ios-status-color: #fff; }
   box-shadow: 0 0 0 1px #182d4a12, 0 5px 20px #1631530c;
   font-variant-numeric: tabular-nums;
 }
-.preview .hero { margin: 0; }
+.preview .hero { min-height: clamp(126px, 18cqh, 168px); margin: 0; }
 .preview .hero::after { background: linear-gradient(10deg, #061528e0, #0c192c66 54%, transparent); }
 .previewHeader, .previewFooter, .previewHeader span, .previewFooter strong {
   display: flex;
@@ -269,12 +269,13 @@ body:has(.page) { --ios-status-color: #fff; }
   .actions button { font-size: 14px; gap: 4px; }
   .session { font-size: 13px; }
 }
-@media (max-height: 680px) {
-  .hero { min-height: 115px; }
+@container ai-workout (max-height: 680px) {
   .preview .hero { min-height: 97px; padding: 15px; }
   .previewHeader { margin-top: 10px; }
   .previewDays { margin-block: 9px; }
   .previewFooter { min-height: 42px; }
+}
+@media (max-height: 680px) {
   .scroll .hero { min-height: clamp(78px, 100dvh - 490px, 108px); margin-block: 2px 0; padding: 9px 13px 11px; }
   .scroll .hero h2 { font-size: 19px; }
   .progress { top: 10px; right: 12px; }

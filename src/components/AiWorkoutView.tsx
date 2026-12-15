@@ -220,34 +220,88 @@ export default function AiWorkoutView({ session, saved, reduceMotion, onSavedCha
     (selected ?? heading.current)?.focus({ preventScroll: true });
   }, [session, plan, calendar?.open]);
 
-  // Keep both bars in the visual viewport when the mobile keyboard pans the page.
+  // Keep the original layout while a keyboard resizes the webview or pans iOS.
   useLayoutEffect(() => {
     const root = page.current;
+    const host = root?.parentElement;
+    const field = input.current;
+    const list = scroll.current;
     const viewport = window.visualViewport;
-    if (!root || !viewport) return;
+    if (!root || !host || !field || !list || !viewport) return;
     let frame = 0;
-    function sync() {
-      frame = 0;
-      const bounds = root.getBoundingClientRect();
-      const zoomed = Math.abs(viewport.scale - 1) > .01;
-      const top = zoomed ? 0 : Math.max(0, viewport.offsetTop - bounds.top);
-      const bottom = zoomed ? 0 : Math.max(0, bounds.bottom - viewport.offsetTop - viewport.height);
-      root.style.paddingTop = top > .5 ? top + 'px' : '';
-      root.style.paddingBottom = bottom > .5 ? bottom + 'px' : '';
-    }
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(sync); };
-    sync();
+    let releaseTimer = 0;
+    let lockedWidth = 0;
+    const release = () => {
+      lockedWidth = 0;
+      root.style.removeProperty('--layout-height');
+      root.style.removeProperty('--reading-height');
+    };
+    const sync = () => {
+      if (lockedWidth && lockedWidth !== host.clientWidth) {
+        release();
+        root.style.removeProperty('--reading-offset');
+      }
+      const bounds = host.getBoundingClientRect();
+      const height = root.clientHeight;
+      // Preserve deliberate pinch zoom. When typing, intersect both viewports
+      // so a resized host and the on-screen keyboard aren't deducted twice.
+      const pinchOnly = Math.abs(viewport.scale - 1) > .01 && viewport.height * viewport.scale >= height - 1;
+      const start = viewport.offsetTop - bounds.top;
+      const end = pinchOnly ? bounds.height : Math.min(bounds.height, start + viewport.height);
+      const top = pinchOnly ? 0 : Math.max(0, Math.min(start, bounds.height - viewport.height));
+      root.style.setProperty('--visible-top', Math.round(top) + 'px');
+      root.style.setProperty('--covered-bottom', Math.max(0, Math.round(height - end)) + 'px');
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; sync(); });
+    };
+    const resetReadingOffset = () => {
+      if (list.scrollTop <= 0) root.style.removeProperty('--reading-offset');
+    };
+    const focus = () => {
+      window.clearTimeout(releaseTimer);
+      if (!lockedWidth) {
+        lockedWidth = host.clientWidth;
+        root.style.setProperty('--layout-height', host.clientHeight + 'px');
+        root.style.setProperty('--reading-height', list.clientHeight + 'px');
+        // Hiding the shortcut row can otherwise clamp scrollTop near the end of the results.
+        root.style.setProperty('--reading-offset', Math.max(0, list.scrollTop) + 'px');
+      }
+      sync();
+    };
+    const blur = () => {
+      // Blur can precede the keyboard's closing animation.
+      releaseTimer = window.setTimeout(() => { release(); sync(); }, 400);
+    };
+    const resize = new ResizeObserver(sync);
+    resize.observe(host);
+    list.addEventListener('scroll', resetReadingOffset);
+    field.addEventListener('focus', focus);
+    field.addEventListener('blur', blur);
+    if (field === document.activeElement) focus();
+    else sync();
     const targets = [viewport, window];
     for (const target of targets) {
       target.addEventListener('resize', schedule);
       target.addEventListener('scroll', schedule);
+      target.addEventListener('scrollend', schedule);
     }
     return () => {
       cancelAnimationFrame(frame);
+      window.clearTimeout(releaseTimer);
+      resize.disconnect();
+      list.removeEventListener('scroll', resetReadingOffset);
+      root.style.removeProperty('--reading-offset');
+      field.removeEventListener('focus', focus);
+      field.removeEventListener('blur', blur);
       for (const target of targets) {
         target.removeEventListener('resize', schedule);
         target.removeEventListener('scroll', schedule);
+        target.removeEventListener('scrollend', schedule);
       }
+      release();
+      root.style.removeProperty('--visible-top');
+      root.style.removeProperty('--covered-bottom');
     };
   }, [plan, calendar?.open]);
 
@@ -256,6 +310,7 @@ export default function AiWorkoutView({ session, saved, reduceMotion, onSavedCha
     if (!field) return;
     field.style.height = 'auto';
     field.style.height = field.scrollHeight + 'px';
+    if (field.selectionStart === field.value.length) field.scrollTop = field.scrollHeight;
   }, [query, plan, calendar?.open, pending]);
 
   function editPlan(value: WorkoutPlan) {
