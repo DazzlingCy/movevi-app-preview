@@ -13,7 +13,7 @@ export function resolveLocalImage(src: string | undefined, base = mediaBase): st
 }
 
 type RouteCoverSize = 'feature' | 'thumbnail' | 'list';
-type CityCoverSize = 'cover' | 'grid';
+type CityCoverSize = 'fullscreen' | 'cover' | 'grid';
 
 function coverName(localPath: string) {
   return localPath.slice(localPath.lastIndexOf('/') + 1, localPath.lastIndexOf('.'));
@@ -35,5 +35,6 @@ export function cityCoverPath(localPath: string, size: CityCoverSize): string {
 
 export function resolveCityCover(src: string, size: CityCoverSize): string {
   const localPath = LOCAL_IMAGE_MANIFEST[src];
-  return localPath ? `${mediaBase}${cityCoverPath(localPath, size)}` : src;
+  const base = size === 'fullscreen' ? appBase : mediaBase;
+  return localPath ? `${base}${cityCoverPath(localPath, size)}` : src;
 }

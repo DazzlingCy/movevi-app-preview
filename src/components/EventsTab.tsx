@@ -4,6 +4,7 @@ import { COINS_PER_CENT, COINS_PER_YUAN, DAILY_COIN_CAP, MAX_WITHDRAWAL_CENTS, M
 import { COIN_LOTTERY_NAME, COINS_PER_LANDMARK_MEDAL, MEDAL_LOTTERY_DRAW_COST, medalPrizeCents } from '../journey/medalLottery';
 import { MILEAGE_TEAM_NAME, MILEAGE_TEAM_TIERS } from '../journey/mileageTeams';
 import type { useCoinRewards } from '../journey/useCoinRewards';
+import { FIRST_CITY_TASK_TITLES } from '../journey/firstCityRewards';
 import Modal from './journey/Modal';
 import styles from './EventsTab.module.css';
 
@@ -26,6 +27,7 @@ const entryDate = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
 });
 const trackNames = { mileage: '今日运动里程', route: '路线完成' };
+const communityRewardNames = { post: '社区发帖奖励', like: '社区点赞奖励', comment: '社区评论奖励' };
 const historyTabs = { history: '金币记录', cashHistory: '现金记录' } as const;
 const previewHistoryRowCount = 5;
 const coinHistoryExamples = [
@@ -110,6 +112,8 @@ function RewardHistory({ ledger, showCash, showExamples }: { ledger: CoinEntry[]
     ...entries.map(entry => ({
       id: `entry-${entry.id}`,
       title: entry.kind === 'starter-claim' ? `${trackNames[entry.track]}奖励`
+        : entry.kind === 'community-reward' ? communityRewardNames[entry.action]
+        : entry.kind === 'first-city-reward' ? `新手任务 · ${FIRST_CITY_TASK_TITLES[entry.taskId]}`
         : entry.kind === 'exercise' ? entry.routeName
         : entry.kind === 'medal-exchange' ? '景点勋章兑换金币'
         : entry.kind === 'team-route-reward' ? entry.mode === 'duo' ? '搭子小队双倍金币' : '搭子小队同路奖励'

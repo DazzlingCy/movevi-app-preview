@@ -367,7 +367,7 @@ export default function CityRoutesView({ city, cityCover, onBack, onRouteClick, 
                       onClick={handleCloseLitModal}
                       className="mt-10 px-8 py-3.5 bg-cyan-500 hover:bg-cyan-400 text-slate-900 font-bold rounded-xl transition-all shadow-[0_0_20px_rgba(34,211,238,0.3)] active:scale-95"
                     >
-                      继续探索世界
+                      继续跑遍世界
                     </motion.button>
                   )}
                 </AnimatePresence>

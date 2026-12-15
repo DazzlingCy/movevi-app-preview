@@ -1,76 +1,32 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { runSceneAthleteImage, type RunSceneArtwork } from '../journey/runSceneArtwork';
+import { gait } from '../journey/runSceneStride';
+import { createAthleteMotion } from './runSceneMotion';
 import styles from './DailyRouteRecommendationsView.module.css';
 
 export type { RunSceneArtwork } from '../journey/runSceneArtwork';
+type Context = CanvasRenderingContext2D;
 type Point = readonly [number, number];
 
-const sceneCrop = {
-  'desk-break': .09,
-  'weekend-at-home': .30,
-  'incline-training': .50,
-} satisfies Record<RunSceneArtwork, number>;
+// The floor and trail anchors refer to the original 840px-wide illustrations.
+const scenes = {
+  'desk-break':      { crop: .10, ground: 322, lift: .08, size: .96 },
+  'weekend-at-home': { crop: .43, ground: 308, lift: .10, size: .91 },
+  'incline-training':{ crop: .55, ground: 229, lift: .19, size: .83 },
+} as const;
 
-interface DetailPatch {
-  bounds: readonly [left: number, top: number, width: number, height: number];
-  travel: Point;
-  pace: number;
-}
-
-// Bounds are in pixels in the original scene illustrations.
-const detailPatches: Record<RunSceneArtwork, readonly DetailPatch[]> = {
-  'desk-break': [
-    { bounds: [205, 25, 30, 56], travel: [2.4, 1.8], pace: 1.05 },
-    { bounds: [248, 90, 27, 58], travel: [2.2, 1.5], pace: .91 },
-  ],
-  'weekend-at-home': [
-    { bounds: [510, 48, 43, 223], travel: [3.6, 0], pace: .72 },
-    { bounds: [280, 91, 44, 49], travel: [2.3, 2], pace: 1.12 },
-  ],
-  'incline-training': [
-    { bounds: [207, 21, 199, 72], travel: [11, 1], pace: .36 },
-    { bounds: [552, 10, 168, 80], travel: [7, 1], pace: .31 },
-  ],
-};
-
-function stroke(ctx: CanvasRenderingContext2D, points: readonly Point[], color: string, width: number) {
+function stroke(ctx: Context, points: readonly Point[], color: string, width: number) {
   ctx.beginPath();
   ctx.moveTo(...points[0]);
-  points.slice(1).forEach(point => ctx.lineTo(...point));
+  for (let i = 1; i < points.length; i++) ctx.lineTo(...points[i]);
   ctx.strokeStyle = color;
   ctx.lineWidth = width;
   ctx.stroke();
 }
 
-function oval(ctx: CanvasRenderingContext2D, center: Point, width: number, height: number, color: string) {
-  ctx.beginPath();
-  ctx.ellipse(...center, width, height, 0, 0, Math.PI * 2);
-  ctx.fillStyle = color;
-  ctx.fill();
-}
-
-function drawTreadmill(ctx: CanvasRenderingContext2D, time: number) {
-  ctx.beginPath();
-  ctx.roundRect(-47, -.6, 94, 9.2, 3.2);
-  ctx.fillStyle = '#364744';
-  ctx.fill();
-  stroke(ctx, [[-43, 5], [43, 5]], '#596d64', 1.1);
-  stroke(ctx, [[-41, 0], [41, 0]], '#202f2e', 2.7);
-  const spacing = 12;
-  const step = time * 43 % spacing;
-  for (let index = 0; index < 7; index++) {
-    const x = -36 + index * spacing - step;
-    if (x >= -41) stroke(ctx, [[x, 0], [x + 4, 0]], '#677a70', 1);
-  }
-  stroke(ctx, [[42, 3], [38, -23], [32, -43]], '#465b53', 3.6);
-  stroke(ctx, [[20, -41], [36, -42]], '#354943', 3.3);
-  stroke(ctx, [[33, -44], [42, -48]], '#31423e', 3.7);
-  stroke(ctx, [[36, -45], [40, -47]], '#acc9b8', 1.1);
-}
-
-function softLight(ctx: CanvasRenderingContext2D, center: Point, width: number, height: number, color: string) {
+function light(ctx: Context, x: number, y: number, width: number, height: number, color: string) {
   ctx.save();
-  ctx.translate(...center);
+  ctx.translate(x, y);
   ctx.scale(width, height);
   const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
   glow.addColorStop(0, color);
@@ -80,278 +36,289 @@ function softLight(ctx: CanvasRenderingContext2D, center: Point, width: number, 
   ctx.restore();
 }
 
-interface MovingDetail extends DetailPatch {
-  texture: HTMLCanvasElement;
+function bar(ctx: Context, x: number, y: number, w: number, h: number, r: number, fill: string | CanvasGradient) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.fillStyle = fill;
+  ctx.fill();
 }
 
-function prepareMovingDetails(image: HTMLImageElement, mode: RunSceneArtwork): MovingDetail[] {
-  return detailPatches[mode].flatMap(spec => {
-    const [x, y, width, height] = spec.bounds;
-    const texture = document.createElement('canvas');
-    texture.width = width;
-    texture.height = height;
-    const ctx = texture.getContext('2d');
-    if (!ctx) return [];
-
-    ctx.filter = 'saturate(.84) contrast(1.03)';
-    ctx.drawImage(image, x, y, width, height, 0, 0, width, height);
-    ctx.filter = 'none';
-    ctx.globalCompositeOperation = 'destination-in';
-    for (const [dx, dy] of [[width, 0], [0, height]]) {
-      const feather = ctx.createLinearGradient(0, 0, dx, dy);
-      feather.addColorStop(0, 'transparent');
-      feather.addColorStop(.20, '#fff');
-      feather.addColorStop(.80, '#fff');
-      feather.addColorStop(1, 'transparent');
-      ctx.fillStyle = feather;
-      ctx.fillRect(0, 0, width, height);
-    }
-    return [{ ...spec, texture }];
-  });
-}
-
-function drawBackdropDetails(ctx: CanvasRenderingContext2D, mode: RunSceneArtwork, time: number, details: readonly MovingDetail[]) {
+// Equipment, shadows and athlete are in one 106 × 118 coordinate system,
+// with the centre of the contact surface at (0, 0).
+function drawMat(ctx: Context) {
+  light(ctx, 0, 3, 53, 6, '#281f1d96');
   ctx.save();
-  ctx.globalAlpha = .78;
-  for (const { bounds: [x, y], travel: [dx, dy], pace, texture } of details) {
-    const offset = Math.sin(time * pace + x / 80);
-    ctx.drawImage(texture, x + dx * offset, y + dy * offset);
+  ctx.transform(1, 0, -.34, .21, 0, 0);
+  bar(ctx, -38, -21, 76, 49, 5, '#304b48');
+  const mat = ctx.createLinearGradient(-32, 0, 32, 0);
+  mat.addColorStop(0, '#9bb9a8');
+  mat.addColorStop(.45, '#7c9e90');
+  mat.addColorStop(1, '#567e78');
+  bar(ctx, -38, -25, 76, 48, 5, mat);
+  bar(ctx, -34, -25, 1, 48, .5, '#dbe2c4a1');
+  bar(ctx, 33, -25, 1, 48, .5, '#dbe2c47d');
+  ctx.restore();
+  light(ctx, 2, 0, 27, 4.2, '#20362b99');
+  for (const x of [-10, 11]) light(ctx, x, 0, 7.5, 1.8, '#1b271cf5');
+}
+
+function drawTreadmill(ctx: Context, seconds: number) {
+  light(ctx, 0, 6, 53, 4.8, '#241c19be');
+  bar(ctx, -43, 4, 8, 3, 1.4, '#212b2c');
+  bar(ctx, 34, 4, 8, 3, 1.4, '#212b2c');
+  const rail = ctx.createLinearGradient(0, 0, 0, 6);
+  rail.addColorStop(0, '#82918c');
+  rail.addColorStop(.24, '#505d5c');
+  rail.addColorStop(1, '#263438');
+  bar(ctx, -48, -.3, 95, 6, 3, rail);
+  bar(ctx, -46, -.9, 83, 1.8, .9, '#182526');
+  const { duration, distance } = gait(false);
+  const step = (seconds * distance / (3 * duration)) % 14;
+  for (let x = -28 - step; x < 36; x += 14) {
+    stroke(ctx, [[x - 3, 0], [x, 0]], '#8da39b', .65);
+  }
+  bar(ctx, -43, 2.1, 61, .7, .35, '#a8c4b777');
+  bar(ctx, 21, 2, 9, .9, .45, '#a0f1d6');
+  bar(ctx, 32, -2.5, 15, 6.6, 2.6, '#354343');
+  stroke(ctx, [[41, .1], [39, -17], [32, -46]], '#233334', 3.7);
+  stroke(ctx, [[40, -.4], [38, -17], [31, -45]], '#81908a', 1.2);
+  stroke(ctx, [[20, -41], [32, -42], [36, -48]], '#213235', 2.8);
+  stroke(ctx, [[28, -45], [41, -51]], '#283638', 4.4);
+  stroke(ctx, [[28, -46], [40, -51.5]], '#92bdb5', 1.2);
+  stroke(ctx, [[31, -46.8], [34, -48.2]], '#ccffe8', .8);
+}
+
+function drawRoom(ctx: Context, time: number, desk: boolean) {
+  const breeze = Math.sin(time * .76);
+  const x = desk ? 240 : 390;
+  const w = desk ? 40 : 108;
+  // Moving sunlight across the individual panes, behind the mullions.
+  ctx.save();
+  ctx.beginPath();
+  const columns = desk ? [[203, 35], [246, 31]] : [[282, 46], [337, 49], [391, 51], [452, 47]];
+  const rows = desk ? [[22, 62], [89, 62], [157, 63], [226, 51]] : [[84, 60], [151, 95]];
+  for (const [left, width] of columns) for (const [top, height] of rows) ctx.rect(left, top, width, height);
+  ctx.clip();
+  for (let i = 0; i < 12; i++) {
+    const dx = Math.sin(i * 24 + time * .25) * w;
+    const dy = 150 + Math.sin(i * 19.4 + time * .46) * 93;
+    light(ctx, x + dx, dy, 27, 32, i % 3 === 0 ? '#53673047' : '#fffac37a');
   }
   ctx.restore();
 
-  const breeze = Math.sin(time * .72);
-  if (mode === 'desk-break') {
-    // Confine the shifting leaf-filtered light to the window panes.
-    ctx.save();
-    ctx.beginPath();
-    for (const [top, bottom] of [[0, 16], [22, 84], [89, 151], [157, 220], [226, 277]]) {
-      ctx.rect(203, top, 35, bottom - top);
-      ctx.rect(246, top, 31, bottom - top);
-    }
-    ctx.clip();
-    softLight(ctx, [220 + breeze * 14, 111 + breeze * 22], 38, 49, '#fff6c575');
-    softLight(ctx, [253 - breeze * 10, 200 - breeze * 15], 42, 45, '#c1dfa369');
-    ctx.restore();
-    return;
+  // The beams share a light source and taper across the room.
+  ctx.save();
+  ctx.translate(x, 60);
+  ctx.transform(1, 0, desk ? .65 : -.48, 1, breeze * 6, 0);
+  const sun = ctx.createLinearGradient(0, 0, 0, 260);
+  sun.addColorStop(0, 'transparent');
+  sun.addColorStop(.45, desk ? '#fff7b71e' : '#ffe5a41e');
+  sun.addColorStop(1, 'transparent');
+  for (const offset of [-.86, -.36, .54]) {
+    ctx.fillStyle = sun;
+    ctx.fillRect(offset * w, 0, (offset < 0 ? .23 : .5) * w, 260);
+  }
+  ctx.restore();
+  light(ctx, x + 4 * breeze, 156, w * 1.7, 125, '#fff4be43');
+  if (desk) {
+    light(ctx, 130 + 3 * breeze, 207, 51, 28, '#ffdd815a');
+    light(ctx, 390 + 16 * breeze, 215, 145, 103, '#fef3be34');
+  } else {
+    light(ctx, 347 + 38 * breeze, 311, 151, 26, '#ffde9294');
+    light(ctx, 521 + 6 * breeze, 155, 34, 135, '#fff4ce68');
   }
 
-  if (mode === 'weekend-at-home') {
-    // Follow the painted sunlight across the curtain and along the floorboards.
-    ctx.save();
+  // Dust catches the light only as it crosses the window.
+  for (let i = 0; i < 23; i++) {
+    const life = (i * .618 + time * (.054 + .006 * (i % 6))) % 1;
+    const px = x + Math.sin(i * 4.9) * (w + 85) + 13 * Math.sin(time * .65 + i);
+    const py = 269 - life * 177 + 9 * Math.sin(i + time * .7);
+    ctx.globalAlpha = .68 * Math.sin(Math.PI * life);
+    ctx.fillStyle = '#fff9d5';
     ctx.beginPath();
-    ctx.moveTo(223, 319);
-    ctx.lineTo(291, 289);
-    ctx.lineTo(533, 289);
-    ctx.lineTo(449, 333);
-    ctx.closePath();
-    ctx.clip();
-    softLight(ctx, [348 + breeze * 45, 304], 153, 26, '#ffe0a57a');
-    ctx.restore();
-    softLight(ctx, [515 + breeze * 5, 148 + breeze * 27], 40, 120, '#fff4ce49');
-    return;
+    ctx.arc(px, py, .46 + (i % 4) * .23, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawHillside(ctx: Context, time: number, stride: number) {
+  // Path centreline in the illustration. Near grass travels faster than the far verge.
+  const trail = (x: number) => 295 - .068 * x - .00011 * x * x;
+  light(ctx, 323 + 18 * Math.sin(time * .32), 107, 136, 99, '#fff2a676');
+  light(ctx, 470 + 42 * Math.cos(time * .4), 144, 167, 13, '#fff6df54');
+  for (let i = 0; i < 4; i++) {
+    const x = 820 - (time * 15 + 362) % 800 + i * 17;
+    const y = 100 + Math.sin(time * .8 + i * .6) * 4 + (i % 3) * 6;
+    const wing = 1.7 + Math.sin(time * 4.1 + i * 2.2) * 1.5;
+    stroke(ctx, [[x - 4, y - wing], [x - 1, y - 1], [x, y], [x + 2, y - 1.5], [x + 4, y - wing]], '#3d4e43bc', 1.2);
   }
 
-  softLight(ctx, [354 + breeze * 45, 150], 157, 14, '#fff3d33e');
-  softLight(ctx, [612 + breeze * 36, 136], 121, 11, '#fbf1d246');
-  ctx.strokeStyle = '#d9cc80a8';
-  ctx.lineWidth = 1.15;
-  ctx.beginPath();
-  for (const [x, y, length] of [[369, 213, 12], [490, 197, 13], [571, 185, 11], [630, 169, 10]]) {
-    const bend = Math.sin(time * 1.45 + x) * 4;
+  for (let i = 0; i < 46; i++) {
+    const x = 840 - (i * 132.49 + time * stride) % 840;
+    const y = trail(x) + 6 * Math.sin(i * 4.1);
+    stroke(ctx, [[x, y], [x + 1 + i % 4, y - .5]], i % 2 ? '#fff1b85e' : '#79412047', 1.2);
+  }
+  for (let i = 0; i < 68; i++) {
+    const near = i % 2;
+    const x = 840 - (i * 49.3 + time * stride * (near ? 1.23 : .76)) % 840;
+    const y = trail(x) + (near ? 15 : -12) + (near ? 1 : -1) * (i % 7) * 4;
+    const height = 2 + i % 7;
+    const bend = 2 + 1.6 * Math.sin(time * 2.1 + x * .024);
+    ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(x + bend * .28, y - length * .48, x + bend, y - length);
-    ctx.moveTo(x + 4, y - 2);
-    ctx.quadraticCurveTo(x + 5, y - length * .6, x + 6 + bend, y - length * .8);
+    ctx.quadraticCurveTo(x + bend * .23, y - height * .6, x + bend, y - height);
+    ctx.moveTo(x + 2, y);
+    ctx.quadraticCurveTo(x + 3, y - height * .45, x + 5 + bend, y - height * .7);
+    ctx.strokeStyle = near ? '#475b3375' : '#fdeb9e94';
+    ctx.stroke();
+    if (i % 5 === 0) bar(ctx, x + bend - 1.2, y - height - .9, 2.4, 1.8, .9, '#fff0bbce');
   }
-  ctx.stroke();
 }
 
 interface FlatArtworkProps {
   mode: RunSceneArtwork;
   image: string;
+  hero: RefObject<HTMLDivElement | null>;
 }
 
-export default function RunSceneFlatArtwork({ mode, image }: FlatArtworkProps) {
-  const crop = sceneCrop[mode];
-  const art = useRef<HTMLImageElement>(null);
-  const ink = useRef<HTMLCanvasElement>(null);
+export default function RunSceneFlatArtwork({ mode, image, hero }: FlatArtworkProps) {
+  const stage = useRef<HTMLDivElement>(null);
+  const photo = useRef<HTMLImageElement>(null);
+  const air = useRef<HTMLCanvasElement>(null);
+  const figure = useRef<HTMLCanvasElement>(null);
+  const poster = useRef<HTMLImageElement>(null);
 
-  useEffect(() => {
-    const canvas = ink.current;
-    const background = art.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !background || !ctx) return;
+  useLayoutEffect(() => {
+    const root = stage.current!;
+    const bounds = hero.current;
+    if (!bounds) return;
+    const bg = photo.current!;
+    const atmosphere = air.current!;
+    const canvas = figure.current!;
+    const frame = canvas.parentElement!;
+    const env = atmosphere.getContext('2d');
+    const ctx = canvas.getContext('2d');
+    const athlete = poster.current!;
+    if (!env || !ctx) return;
+    const desk = mode === 'desk-break';
+    const home = mode === 'weekend-at-home';
+    const uphill = mode === 'incline-training';
+    const { crop, ground, lift, size } = scenes[mode];
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const started = performance.now();
-    let frame = 0;
-    let lastPaint = -Infinity;
-    let details: readonly MovingDetail[] = [];
-    let layout: { width: number; height: number; pixelRatio: number; artLeft: number; artTop: number; scale: number } | undefined;
+    let reduced = motion.matches;
+    let render: ReturnType<typeof createAthleteMotion> | undefined;
+    let ticket = 0;
+    let elapsed = 0;
+    let lastTime = 0;
+    let lastEnvironment = -1;
+    let stride = 0;
 
-    const draw = (now: number) => {
-      if (!layout) return;
-      const { width, height, pixelRatio, artLeft, artTop, scale } = layout;
-      const time = motion.matches ? 0 : (now - started) / 1000;
-      ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-      ctx.clearRect(0, 0, width, height);
+    const draw = () => {
+      if (uphill || elapsed - lastEnvironment >= .05) {
+        env.save();
+        env.resetTransform();
+        env.clearRect(0, 0, atmosphere.width, atmosphere.height);
+        env.restore();
+        if (uphill) drawHillside(env, elapsed, stride);
+        else drawRoom(env, elapsed, desk);
+        lastEnvironment = elapsed;
+      }
       ctx.save();
-      ctx.translate(artLeft, artTop);
-      ctx.scale(scale, scale);
-      drawBackdropDetails(ctx, mode, time, details);
+      ctx.resetTransform();
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.restore();
+      if (desk) drawMat(ctx);
+      if (home) drawTreadmill(ctx, elapsed);
+      if (!reduced) render?.(ctx, elapsed);
     };
 
+    const resize = () => {
+      const width = root.clientWidth;
+      const rect = bounds.getBoundingClientRect();
+      if (!width || !rect.height) return;
+      const bottom = rect.bottom - root.getBoundingClientRect().top;
+      const h = bottom + 60;
+      const w = Math.min(width * (home ? .465 : .5), 212, rect.height * size);
+      const cx = width * .737;
+      const floor = bottom - w * lift;
+      const dpr = Math.min(2, window.devicePixelRatio);
+      root.style.height = `${h}px`;
+      frame.style.width = `${w}px`;
+      frame.style.left = `${cx - w / 2}px`;
+      frame.style.top = `${floor - w * 109 / 106}px`;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(w * dpr * 118 / 106);
+      ctx.setTransform(canvas.width / 106, 0, 0, canvas.height / 118, canvas.width / 2, canvas.height * 109 / 118);
+      ctx.lineCap = ctx.lineJoin = 'round';
+      // Cover the whole header and pin the painted ground directly beneath the feet.
+      const ratio = ground / (bg.naturalHeight || 357);
+      const imageHeight = floor / ratio;
+      const scale = Math.max(width / (bg.naturalWidth || 840), imageHeight / (bg.naturalHeight || 357));
+      const space = width - (bg.naturalWidth || 840) * scale;
+      // (520, 229) is the centre of the painted trail at the runner's feet.
+      const left = uphill ? Math.min(0, Math.max(space, cx - 520 * scale)) : space * crop;
+      const top = floor - scale * ground;
+      bg.style.height = `${imageHeight}px`;
+      bg.style.objectPosition = `${left}px ${ratio * 100}%`;
+      atmosphere.width = Math.round(width * dpr);
+      atmosphere.height = Math.round(h * dpr);
+      env.setTransform(scale * dpr, 0, 0, scale * dpr, left * dpr, top * dpr);
+      env.lineCap = env.lineJoin = 'round';
+      const { duration, distance } = gait(uphill);
+      stride = distance * w / (duration * 318 * scale);
+      lastEnvironment = -1;
+      draw();
+    };
     const tick = (now: number) => {
-      // The slow ambient changes can redraw at half the display rate.
-      if (now - lastPaint >= 30) {
-        draw(now);
-        lastPaint = now;
-      }
-      frame = window.requestAnimationFrame(tick);
+      // Sample the actual display time, including on high-refresh screens.
+      // Cap isolated long tasks so a delayed frame cannot skip a whole step.
+      if (lastTime) elapsed += Math.min(40, now - lastTime) / 1000;
+      lastTime = now;
+      draw();
+      ticket = requestAnimationFrame(tick);
     };
     const syncMotion = () => {
-      window.cancelAnimationFrame(frame);
-      draw(performance.now());
-      if (!motion.matches) frame = window.requestAnimationFrame(tick);
-    };
-    const resize = () => {
-      const width = canvas.clientWidth;
-      const height = canvas.clientHeight;
-      if (!width || !height || !background.naturalWidth) return;
-      const pixelRatio = Math.min(window.devicePixelRatio, 2);
-      canvas.width = Math.round(width * pixelRatio);
-      canvas.height = Math.round(height * pixelRatio);
-      const photoHeight = background.clientHeight;
-      const scale = Math.max(width / background.naturalWidth, photoHeight / background.naturalHeight);
-      const artLeft = (width - background.naturalWidth * scale) * crop;
-      const artTop = (photoHeight - background.naturalHeight * scale) / 2;
-      layout = { width, height, pixelRatio, artLeft, artTop, scale };
-      draw(performance.now());
+      cancelAnimationFrame(ticket);
+      lastTime = 0;
+      if (document.hidden) return;
+      reduced = motion.matches;
+      if (reduced) elapsed = 0;
+      if (!reduced && !render && athlete.naturalWidth) {
+        render = createAthleteMotion(athlete, mode);
+      }
+      lastEnvironment = -1;
+      draw();
+      athlete.style.visibility = render && !reduced ? 'hidden' : 'visible';
+      if (render && !reduced) ticket = requestAnimationFrame(tick);
     };
     const observer = new ResizeObserver(resize);
-    const loadDetails = () => {
-      details = prepareMovingDetails(background, mode);
-      resize();
-    };
-    observer.observe(canvas);
-    background.addEventListener('load', loadDetails);
+    observer.observe(bounds);
+    bg.addEventListener('load', resize);
+    athlete.addEventListener('load', syncMotion);
     motion.addEventListener('change', syncMotion);
-    if (background.complete && background.naturalWidth) loadDetails();
+    document.addEventListener('visibilitychange', syncMotion);
+    resize();
     syncMotion();
-
     return () => {
-      window.cancelAnimationFrame(frame);
+      athlete.removeEventListener('load', syncMotion);
+      cancelAnimationFrame(ticket);
       observer.disconnect();
-      background.removeEventListener('load', loadDetails);
+      bg.removeEventListener('load', resize);
+      document.removeEventListener('visibilitychange', syncMotion);
       motion.removeEventListener('change', syncMotion);
     };
-  }, [crop, image, mode]);
+  }, [hero, mode]);
 
   return (
-    <div className={styles.sceneFlatArtwork} data-mode={mode}>
-      <img
-        ref={art}
-        className={styles.sceneFlatBackground}
-        src={image}
-        alt=""
-        style={{ objectPosition: `${crop * 100}% center` }}
-        decoding="async"
-        fetchPriority="high"
-        draggable={false}
-      />
-      <canvas ref={ink} />
-    </div>
-  );
-}
-
-function AthleteMotion({ mode }: { mode: RunSceneArtwork }) {
-  const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
-  const [animate, setAnimate] = useState(() => !window.matchMedia(reducedMotionQuery).matches);
-  const [readySource, setReadySource] = useState<string>();
-  const imageRef = useRef<HTMLImageElement>(null);
-  const animatedSource = runSceneAthleteImage(mode);
-  const ready = readySource === animatedSource;
-
-  useEffect(() => {
-    const motion = window.matchMedia(reducedMotionQuery);
-    const sync = () => {
-      setAnimate(!motion.matches);
-      if (motion.matches) setReadySource(undefined);
-    };
-    motion.addEventListener('change', sync);
-    sync();
-    return () => motion.removeEventListener('change', sync);
-  }, []);
-
-  useEffect(() => {
-    if (animate && imageRef.current?.complete && imageRef.current.naturalWidth > 0) {
-      setReadySource(animatedSource);
-    }
-  }, [animate, animatedSource]);
-
-  return <>
-    {(!animate || !ready) && (
-      <img src={runSceneAthleteImage(mode, true)} width={318} height={354} alt=""
-        decoding="async" fetchPriority="high" draggable={false} />
-    )}
-    {animate && (
-      <img key={animatedSource} ref={imageRef} src={animatedSource} className={styles.sceneAthleteMotion} data-ready={ready || undefined}
-        width={318} height={354} alt="" decoding="async" draggable={false}
-        onLoad={() => setReadySource(animatedSource)} onError={() => setReadySource(undefined)} />
-    )}
-  </>;
-}
-
-export function RunSceneAthlete({ mode }: { mode: RunSceneArtwork }) {
-  const equipment = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = equipment.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const home = mode === 'weekend-at-home';
-    const started = performance.now();
-    let frame = 0;
-
-    const paint = (time: number) => {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.setTransform(2, 0, 0, 2, 106, 218);
-      if (home) {
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        oval(ctx, [0, 8], 49, 5, '#18292242');
-        drawTreadmill(ctx, time);
-      } else if (mode === 'incline-training') {
-        oval(ctx, [1, 0], 16, 3, '#22382755');
-      } else {
-        softLight(ctx, [-11, 0], 11, 2.3, '#30231d83');
-        softLight(ctx, [13, 0], 11, 2.3, '#30231d83');
-      }
-    };
-    const tick = (now: number) => {
-      paint((now - started) / 1000);
-      frame = window.requestAnimationFrame(tick);
-    };
-    const syncMotion = () => {
-      window.cancelAnimationFrame(frame);
-      paint(0);
-      if (home && !motion.matches) frame = window.requestAnimationFrame(tick);
-    };
-    motion.addEventListener('change', syncMotion);
-    syncMotion();
-    return () => {
-      window.cancelAnimationFrame(frame);
-      motion.removeEventListener('change', syncMotion);
-    };
-  }, [mode]);
-
-  return (
-    <div className={styles.sceneAthlete} data-mode={mode} aria-hidden="true">
-      <div className={styles.sceneAthleteFrame}>
-        <canvas ref={equipment} width={212} height={236} />
-        <AthleteMotion mode={mode} />
+    <div className={styles.sceneBackdrop} ref={stage} aria-hidden="true">
+      <div className={styles.sceneFlatArtwork}>
+        <img ref={photo} className={styles.sceneFlatBackground} src={image} alt="" decoding="async" fetchPriority="high" draggable={false} />
+        <canvas ref={air} />
+      </div>
+      <div className={styles.sceneAthleteFrame} data-mode={mode}>
+        <canvas ref={figure} />
+        <img ref={poster} src={runSceneAthleteImage(mode, true)} alt="" fetchPriority="high" draggable={false} />
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import { cn } from '../lib/utils';
 
 interface WorldGlobeProps {
   cities: CityData[];
+  animateIn?: boolean;
   appearance?: 'default' | 'aurora' | 'night';
   focusCityId?: string;
   focusAltitude?: number;
@@ -286,7 +287,7 @@ function FlatMapFallback({ cities, appearance, onCityClick }: { cities: CityData
   );
 }
 
-export default function WorldGlobe({ cities, appearance = 'default', focusCityId, focusAltitude = HOME_CAMERA_ALTITUDE, highlightedCountryIds = [], targetFlight, onCityClick, onFlightComplete }: WorldGlobeProps) {
+export default function WorldGlobe({ cities, animateIn = true, appearance = 'default', focusCityId, focusAltitude = HOME_CAMERA_ALTITUDE, highlightedCountryIds = [], targetFlight, onCityClick, onFlightComplete }: WorldGlobeProps) {
   const globeRef = useRef<GlobeMethods | undefined>(undefined);
   const idleTimerRef = useRef<number | null>(null);
   const flightTimersRef = useRef<number[]>([]);
@@ -506,7 +507,7 @@ export default function WorldGlobe({ cities, appearance = 'default', focusCityId
         || cities.find(item => item.status === 'lit')
         || cities[0];
       if (city) {
-        focusCity(city, 850, focusAltitude);
+        focusCity(city, animateIn ? 850 : 0, focusAltitude);
         homeFocusCityIdRef.current = city.id;
       }
       clearIdleTimer();
@@ -520,7 +521,7 @@ export default function WorldGlobe({ cities, appearance = 'default', focusCityId
     } finally {
       configuringRef.current = false;
     }
-  }, [applyGlobeLighting, cities, clearIdleTimer, focusAltitude, focusCity, focusCityId, scheduleAutoRotate, setAutoRotate]);
+  }, [animateIn, applyGlobeLighting, cities, clearIdleTimer, focusAltitude, focusCity, focusCityId, scheduleAutoRotate, setAutoRotate]);
 
   useEffect(() => {
     if (!isReady) return;
@@ -949,8 +950,9 @@ export default function WorldGlobe({ cities, appearance = 'default', focusCityId
         </div>
       )}
 
-      <Globe
+      {size.width > 1 && size.height > 1 && <Globe
         ref={globeRef}
+        animateIn={animateIn}
         width={size.width}
         height={size.height}
         backgroundColor="rgba(0,0,0,0)"
@@ -1043,7 +1045,7 @@ export default function WorldGlobe({ cities, appearance = 'default', focusCityId
         arcDashAnimateTime={0}
         arcsTransitionDuration={reducedMotion ? 0 : 350}
         onGlobeReady={configureGlobe}
-      />
+      />}
 
       {appearance === 'aurora' && (
         <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden" aria-hidden="true">

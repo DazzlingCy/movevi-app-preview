@@ -3,11 +3,12 @@ import { createDemoJourneyState, createPrototypeJourneyState } from './state';
 import type { JourneyState } from './types';
 
 export const FIRST_CITY_REWARDS_STORAGE = 'movevi-first-city-rewards-v3';
-export const FIRST_CITY_REWARDS = { activation:80, firstRoute:160, firstCity:260 } as const;
+export const FIRST_CITY_REWARDS = { activation:16_000, firstRoute:32_000, firstCity:52_000 } as const;
 export type FirstCityTaskId = keyof typeof FIRST_CITY_REWARDS;
+export const FIRST_CITY_TASK_TITLES = { activation:'首次激活', firstRoute:'完成首条路线', firstCity:'完成首座城市' } as const;
 export const FIRST_CITY_TASK_IDS = Object.keys(FIRST_CITY_REWARDS) as FirstCityTaskId[];
-export const FIRST_CITY_TOTAL_CENTS = Object.values(FIRST_CITY_REWARDS).reduce((sum, cents) => sum + cents, 0);
-export interface FirstCityRewardClaim { taskId: FirstCityTaskId; amountCents: number; claimedAt: string }
+export const FIRST_CITY_TOTAL_COINS = Object.values(FIRST_CITY_REWARDS).reduce((sum, coins) => sum + coins, 0);
+export interface FirstCityRewardClaim { kind:'first-city-reward'; id:string; taskId:FirstCityTaskId; coins:number; at:number }
 export interface FirstCityRewardsState {
   version:1;
   firstCityId: string | null;
@@ -16,7 +17,15 @@ export interface FirstCityRewardsState {
   claims: FirstCityRewardClaim[];
 }
 const isTaskId = (id: unknown): id is FirstCityTaskId => typeof id === 'string' && Object.hasOwn(FIRST_CITY_REWARDS, id);
-export const formatRewardCents = (cents: number) => `¥${(cents / 100).toFixed(2)}`;
+export const formatRewardCoins = (coins: number) => `${coins.toLocaleString('zh-CN')} 金币`;
+const rewardId = (taskId: FirstCityTaskId) => `first-city-reward:${taskId}`;
+const createClaim = (taskId: FirstCityTaskId, at: number): FirstCityRewardClaim => ({
+  kind:'first-city-reward', id:rewardId(taskId), taskId, coins:FIRST_CITY_REWARDS[taskId], at,
+});
+export function isFirstCityRewardClaim(record: FirstCityRewardClaim) {
+  return record?.kind === 'first-city-reward' && isTaskId(record.taskId) && record.id === rewardId(record.taskId)
+    && record.coins === FIRST_CITY_REWARDS[record.taskId] && Number.isSafeInteger(record.at) && record.at >= 0 && record.at <= 8.64e15;
+}
 export const emptyFirstCityRewards = (): FirstCityRewardsState => ({ version:1, firstCityId:null, completedRouteIds:[], achievedTaskIds:[], claims:[] });
 
 export function readFirstCityRewards(raw: string | null): FirstCityRewardsState {
@@ -30,11 +39,15 @@ export function readFirstCityRewards(raw: string | null): FirstCityRewardsState 
     if (!city) { achieved.delete('firstRoute'); achieved.delete('firstCity'); }
     const claimed = new Set<FirstCityTaskId>();
     const claims: FirstCityRewardClaim[] = [];
-    for (const record of Array.isArray(value.claims) ? value.claims : []) {
-      if (!record || !isTaskId(record.taskId) || claimed.has(record.taskId) || (!city && record.taskId !== 'activation')
-        || record.amountCents !== FIRST_CITY_REWARDS[record.taskId] || typeof record.claimedAt !== 'string' || !Number.isFinite(Date.parse(record.claimedAt))) continue;
+    // Preserve previously claimed cash tasks as progress only. Never credit them to the wallet again.
+    const oldCents = { activation:80, firstRoute:160, firstCity:260 };
+    for (const saved of Array.isArray(value.claims) ? value.claims : []) {
+      const taskId: unknown = saved?.taskId;
+      const record = isTaskId(taskId) && saved.kind === undefined && saved.amountCents === oldCents[taskId] && typeof saved.claimedAt === 'string'
+        ? createClaim(taskId, Date.parse(saved.claimedAt)) : saved;
+      if (!isFirstCityRewardClaim(record) || claimed.has(record.taskId) || (!city && record.taskId !== 'activation')) continue;
       claimed.add(record.taskId); achieved.add(record.taskId);
-      claims.push({ taskId:record.taskId, amountCents:record.amountCents, claimedAt:record.claimedAt });
+      claims.push(record);
     }
     return { version:1, firstCityId:city?.id ?? null, completedRouteIds, achievedTaskIds:[...achieved], claims };
   } catch { return emptyFirstCityRewards(); }
@@ -67,8 +80,8 @@ export function claimFirstCityReward(state: FirstCityRewardsState, taskId: First
   if (!isTaskId(taskId)) return { state, success:false, message:'奖励任务不存在' };
   if (state.claims.some(claim => claim.taskId === taskId)) return { state, success:false, message:'这项奖励已领取' };
   if (!state.achievedTaskIds.includes(taskId)) return { state, success:false, message:'完成任务后即可领取奖励' };
-  const claim: FirstCityRewardClaim = { taskId, amountCents:FIRST_CITY_REWARDS[taskId], claimedAt:new Date(now).toISOString() };
-  return { state:{ ...state, claims:[...state.claims, claim] }, success:true, message:`已领取 ${formatRewardCents(claim.amountCents)}`, claim };
+  const claim = createClaim(taskId, now);
+  return { state:{ ...state, claims:[...state.claims, claim] }, success:true, message:`已领取 ${formatRewardCoins(claim.coins)}`, claim };
 }
 
 export function completeFirstCityRoute(state: FirstCityRewardsState, cityId: string, routeId: string): FirstCityRewardsState {

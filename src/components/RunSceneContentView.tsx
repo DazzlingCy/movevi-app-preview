@@ -3,7 +3,7 @@ import { ArrowDown } from 'lucide-react';
 import { getNextRunScenePreviewEntries } from '../journey/runSceneTags';
 import { getSceneContentRoute, runSceneImage, type RunSceneMode, type SceneContent } from '../journey/runScenes';
 import type { JourneyRoute } from '../journey/types';
-import RunSceneFlatArtwork, { RunSceneAthlete, type RunSceneArtwork } from './RunSceneFlatArtwork';
+import RunSceneFlatArtwork, { type RunSceneArtwork } from './RunSceneFlatArtwork';
 import styles from './DailyRouteRecommendationsView.module.css';
 
 interface Props {
@@ -50,6 +50,7 @@ function SceneRouteCover({ entry, route, priority = false, previous = false, isN
 
 export default function RunSceneContentView({ scene, homeControls, scrollTop, onScrollTopChange, onOpenRunScenes, onRefreshRoutes, onRouteClick }: Props) {
   const scrollRegion = useRef<HTMLDivElement>(null);
+  const hero = useRef<HTMLDivElement>(null);
   const initialScrollTop = useRef(scrollTop);
   const gesture = useRef<{ id: number; x: number; y: number; action: 'refresh' | 'drawer' | null } | null>(null);
   const blockClick = useRef(false);
@@ -164,9 +165,6 @@ export default function RunSceneContentView({ scene, homeControls, scrollTop, on
 
   return (
     <main className={styles.page + ' ' + styles.sceneHome} style={backdropStyle} id="main-content">
-      <div className={styles.sceneBackdrop} aria-hidden="true">
-        {artwork && <RunSceneFlatArtwork mode={artwork.mode} image={`${artworkFolder}flat-${artwork.mode}.webp`} />}
-      </div>
       <header className={styles.homeBar}>{homeControls}</header>
       <div className={styles.content} style={pullStyle}
         data-pulling={pullDistance > 0 || undefined} data-refreshing={refreshing || undefined}
@@ -180,12 +178,11 @@ export default function RunSceneContentView({ scene, homeControls, scrollTop, on
         onClickCapture={event => { if (refreshing || (event.detail > 0 && blockClick.current)) event.stopPropagation(); }}>
         <span className="sr-only" role="status">{refreshing ? '正在更新路线' : refreshResult && '路线已更新'}</span>
         <div className={styles.sceneLayout}>
-          <div className={styles.sceneHero}>
+          <div className={styles.sceneHero} ref={hero}>
             <div className={styles.sceneIntro}>
               <h1>{scene.label}</h1>
               {artwork && <p>{artwork.description}</p>}
             </div>
-            {artwork && <RunSceneAthlete mode={artwork.mode} />}
           </div>
           <div ref={scrollRegion} className={styles.sceneRoutes}
             onScroll={event => {
@@ -242,6 +239,7 @@ export default function RunSceneContentView({ scene, homeControls, scrollTop, on
           </div>
         </div>
       </div>
+      {artwork && <RunSceneFlatArtwork mode={artwork.mode} hero={hero} image={`${artworkFolder}flat-${artwork.mode}.webp`} />}
     </main>
   );
 }

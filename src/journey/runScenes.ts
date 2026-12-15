@@ -30,7 +30,7 @@ export interface RunScene extends RunSceneMode {
   group: 'natural' | 'lifestyle';
 }
 
-export const CITY_CARD_MODE_LABEL = '城市卡片';
+export const CITY_CARD_MODE_LABEL = '跑遍世界';
 
 export function runSceneImage(entry: Pick<SceneCover, 'image' | 'coverImage'>, size: 'cover' | 'thumbnail' | 'card' = 'cover') {
   if (entry.coverImage) {

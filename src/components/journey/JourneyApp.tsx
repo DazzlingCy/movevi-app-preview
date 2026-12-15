@@ -4,8 +4,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, CircleHelp, ClipboardList,
   Clock3, Compass, Flame, Footprints, GalleryHorizontalEnd, Globe2, Headphones, HeadphonesIcon, LockKeyhole, Mail, Map, MapPin,
-  Medal, MessageSquare, MonitorSmartphone, Navigation, Pause, Play, RotateCcw, Route,
-  Settings, SlidersHorizontal, Sparkles, SquarePen, Target, Trophy, UserRound, UsersRound, Wallet, Wifi, WifiOff, X
+  Medal, MessageCircleMore, MessageSquare, MonitorSmartphone, Navigation, Pause, Play, RotateCcw, Route,
+  Settings, SlidersHorizontal, Sparkles, SquarePen, Target, UserRound, UsersRound, Wallet, Wifi, WifiOff, X
 } from 'lucide-react';
 import { CITIES, type CityData } from '../../data/cities';
 import { getRouteCover } from '../../data/routeCovers';
@@ -16,15 +16,16 @@ import {
   getCompletedRouteIds, getCountryLevelProgress, getHomeJourneyCityIds, getJourneyTotals, getOpenRouteCount, getRouteStatus, journeyReducer
 } from '../../journey/state';
 import type { JourneyCity, JourneyRoute, JourneyState, RunResult } from '../../journey/types';
-import { emptyFirstCityRewards, FIRST_CITY_REWARDS, formatRewardCents, loadFirstCityRewards, restoreFirstCityJourney } from '../../journey/firstCityRewards';
+import { emptyFirstCityRewards, FIRST_CITY_REWARDS, formatRewardCoins, loadFirstCityRewards, restoreFirstCityJourney } from '../../journey/firstCityRewards';
 import { useFirstCityRewards } from '../../journey/useFirstCityRewards';
 import CityRoutesView, { type CityRouteListItem } from '../CityRoutesView';
 import CityImage from '../CityImage';
 import CoinRewardBadge from '../CoinRewardBadge';
+import CommunityView from '../CommunityView';
 import EventsTab from '../EventsTab';
 import HundredCitiesView from '../HundredCitiesView';
 import JourneyLevelView from '../JourneyLevelView';
-import LeaderboardView from '../LeaderboardView';
+import LeaderboardView, { defaultLeaderboardRank } from '../LeaderboardView';
 import MedalLotteryView from '../MedalLotteryView';
 import OnlineSupportView from '../OnlineSupportView';
 import MyDevicesView from '../MyDevicesView';
@@ -48,7 +49,7 @@ import { useCoinRewards } from '../../journey/useCoinRewards';
 import { getDailyRouteRecommendations, type DailyRouteRecommendation } from '../../journey/routeRecommendations';
 import DailyRouteRecommendationsView from '../DailyRouteRecommendationsView';
 import RunSceneView from '../RunSceneView';
-import { getSceneContentRoute, runSceneImage, type RunSceneMode, type SceneContent } from '../../journey/runScenes';
+import { CITY_CARD_MODE_LABEL, getSceneContentRoute, runSceneImage, type RunSceneMode, type SceneContent } from '../../journey/runScenes';
 import type { RunSpeed } from '../../journey/runSpeed';
 import { defaultRunExperience, getRunModeExperience, type RunMusicTrack } from '../../journey/runModeExperience';
 import { chooseRunScenePreview, type RunSceneChoice } from '../../journey/runSceneTags';
@@ -252,7 +253,7 @@ const MILEAGE_MODE_CHOICES: MileageChoice[] = mileageModes.map(({mode,group})=>(
   }),
 }));
 
-type LegacyFeature = 'onlineSupport' | 'firstCityRewards' | 'leaderboard' | 'level' | 'medalLottery' | 'hundredCities' | 'weekendMedley' | 'teamRelay';
+type LegacyFeature = 'onlineSupport' | 'firstCityRewards' | 'leaderboard' | 'level' | 'community' | 'medalLottery' | 'hundredCities' | 'weekendMedley' | 'teamRelay';
 
 type ActivityRouteTarget = {
   source: 'medley';
@@ -286,7 +287,7 @@ function HomeRunModeButton({ modeName, onClick }: { modeName?: string; onClick: 
   );
 }
 
-function HomeCityListButton({ hasNewCity, label = '探索世界', controls, onPointerDown, onClick }: {
+function HomeCityListButton({ hasNewCity, label = CITY_CARD_MODE_LABEL, controls, onPointerDown, onClick }: {
   hasNewCity: boolean;
   label?: string;
   controls?: string;
@@ -295,7 +296,7 @@ function HomeCityListButton({ hasNewCity, label = '探索世界', controls, onPo
 }) {
   return (
     <button className="home-city-list-entry" type="button" aria-label={label} aria-description={hasNewCity ? '有新开放的城市' : undefined} aria-controls={controls} onPointerDown={onPointerDown} onClick={onClick}>
-      <GalleryHorizontalEnd aria-hidden="true" /><span>探索世界</span>
+      <GalleryHorizontalEnd aria-hidden="true" /><span>{CITY_CARD_MODE_LABEL}</span>
       {hasNewCity && <span className="city-new-badge home-city-list-entry__new" aria-hidden="true">NEW</span>}
     </button>
   );
@@ -328,19 +329,23 @@ function HomeCityCover({ city, priority, className = 'destination-card__photo' }
   priority: 'high' | 'low';
   className?: string;
 }) {
-  const [retryOriginal, setRetryOriginal] = useState(false);
+  const [failedSources, setFailedSources] = useState<string[]>([]);
+  const source = cityImageSource(city);
   const original = cityImageFor(city);
-  const cover = resolveCityCover(cityImageSource(city), 'cover');
+  const cover = resolveCityCover(source, 'cover');
+  // Only the current city needs the high-resolution portrait. Neighbours stay lightweight.
+  const preferred = priority === 'high' ? resolveCityCover(source, 'fullscreen') : cover;
+  const src = [preferred, cover].find(url => !failedSources.includes(url)) ?? original;
 
   return (
     <img
       className={className}
-      src={retryOriginal ? original : cover}
+      src={src}
       fetchPriority={priority}
       decoding="async"
       alt=""
       onError={() => {
-        if (!retryOriginal && cover !== original) setRetryOriginal(true);
+        if (src !== original) setFailedSources(failed => [...failed, src]);
       }}
     />
   );
@@ -1054,8 +1059,7 @@ function CityListSheet({ state, selectedCityId, onSelect, onClose }: { state: Jo
   );
 }
 
-function MapPage({ state, totals, onOpenCity, onCities, onLeaderboard, onCountryLevel }: { state: JourneyState; totals: ReturnType<typeof getJourneyTotals>; onOpenCity: (cityId: string) => void; onCities: () => void; onLeaderboard: () => void; onCountryLevel: () => void }) {
-  const reduceMotion = useReducedMotion();
+function MapPage({ state, totals, onOpenCity, onCities, onCommunity, onCountryLevel }: { state: JourneyState; totals: ReturnType<typeof getJourneyTotals>; onOpenCity: (cityId: string) => void; onCities: () => void; onCommunity: () => void; onCountryLevel: () => void }) {
   const cityGoal = 20;
   const routeGoal = 300;
   const cityProgress = Math.min(100, (totals.completedCities / cityGoal) * 100);
@@ -1071,8 +1075,6 @@ function MapPage({ state, totals, onOpenCity, onCities, onLeaderboard, onCountry
     });
     return summary;
   }, { distance: 0, duration: 0, calories: 0 });
-  const revealInitial = reduceMotion ? false : { opacity: 0, y: 18 };
-  const revealTransition = { duration: reduceMotion ? 0 : .42, ease: 'easeOut' as const };
   return (
     <main className="page page--map page--world" id="main-content">
       <section className="world-hero" aria-labelledby="world-page-title">
@@ -1083,29 +1085,27 @@ function MapPage({ state, totals, onOpenCity, onCities, onLeaderboard, onCountry
           <Suspense fallback={<div className="globe-loading" role="status"><Globe2 /><span>正在加载你的世界</span></div>}>
             <JourneyGlobe state={state} onOpenCity={onOpenCity} />
           </Suspense>
-          <div className="world-globe-actions">
-            <button className="world-globe-action world-level-entry" type="button" onClick={onCountryLevel} aria-label={`查看环球等级，当前 LV.${countryLevel.level}，最高 LV.${countryLevel.maxLevel}`}>
-              <i aria-hidden="true"><Medal /></i>
-              <span><small>环球等级</small><strong>LV.{countryLevel.level} <b>/{countryLevel.maxLevel}</b></strong></span>
-              <ChevronRight aria-hidden="true" />
-            </button>
-            <button className="world-globe-action world-leaderboard-entry" type="button" onClick={onLeaderboard} aria-label="查看全球排行榜，我的排名 142">
-              <i aria-hidden="true"><Trophy /></i>
-              <span><small>全球榜</small><strong>142<b>名</b></strong></span>
-            </button>
-          </div>
         </div>
       </section>
 
       <div className="world-journey-content">
-        <motion.section
-          className="world-goal-card"
-          aria-labelledby="world-progress-title"
-          initial={revealInitial}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: .18 }}
-          transition={revealTransition}
-        >
+        <div className="world-globe-actions">
+          <button className="world-globe-action world-level-entry" type="button" onClick={onCountryLevel} aria-label={`查看环球等级，当前 LV.${countryLevel.level}`}>
+            <i aria-hidden="true"><Medal /></i>
+            <span><strong>环球等级</strong><small>LV.{countryLevel.level}</small></span>
+            <ChevronRight aria-hidden="true" />
+          </button>
+          <button className="world-globe-action world-community-entry" type="button" onClick={onCommunity}
+            aria-label="社区" aria-describedby="world-community-reward">
+            <i aria-hidden="true"><MessageCircleMore /></i>
+            <span>
+              <strong>社区</strong>
+              <small id="world-community-reward">互动赚金币</small>
+            </span>
+            <ChevronRight aria-hidden="true" />
+          </button>
+        </div>
+        <section className="world-goal-card" aria-labelledby="world-progress-title">
           <header>
             <div><Target aria-hidden="true" /><strong id="world-progress-title">探索进度</strong></div>
             <span>已发现 {totals.discoveredSpots} 处景点</span>
@@ -1134,7 +1134,7 @@ function MapPage({ state, totals, onOpenCity, onCities, onLeaderboard, onCountry
               <span><small>累计消耗</small><strong>{Math.round(exerciseTotals.calories).toLocaleString('zh-CN')}<b>kcal</b></strong></span>
             </div>
           </div>
-        </motion.section>
+        </section>
         <button className="world-cities-button" type="button" onClick={onCities} aria-label="展开全球城市收藏手册">
           <span><BookOpen aria-hidden="true" /><b>全球城市收藏手册</b></span>
           <ChevronRight aria-hidden="true" />
@@ -1571,14 +1571,70 @@ function BottomNavigation({ active, onChange }: { active: PrimaryTab; onChange: 
     { id: 'activity' as const, label: '福利', icon: CalendarDays },
     { id: 'profile' as const, label: '我的', icon: UserRound }
   ];
+  const gesture = useRef<{ id: number; x: number; getPosition: (x: number) => number } | null>(null);
+  const suppressClick = useRef(false);
+  const [dragPosition, setDragPosition] = useState<number | null>(null);
+  const position = dragPosition ?? items.findIndex(item => item.id === active);
+
+  function startSlide(event: PointerEvent<HTMLButtonElement>, index: number) {
+    if (!event.isPrimary || event.button !== 0) return;
+    const button = event.currentTarget;
+    const { width } = button.getBoundingClientRect();
+    const x = event.clientX;
+    button.setPointerCapture(event.pointerId);
+    suppressClick.current = false;
+    gesture.current = {
+      id: event.pointerId, x,
+      getPosition: clientX => Math.max(0, Math.min(items.length - 1, index + (clientX - x) / width))
+    };
+  }
+
+  function slide(event: PointerEvent<HTMLElement>) {
+    const start = gesture.current;
+    if (!start || start.id !== event.pointerId || !event.buttons) return;
+    if (!suppressClick.current && Math.abs(event.clientX - start.x) < 6) return;
+    suppressClick.current = true;
+    setDragPosition(start.getPosition(event.clientX));
+  }
+
+  function finishSlide(event: PointerEvent<HTMLElement>) {
+    const start = gesture.current;
+    if (!start || start.id !== event.pointerId) return;
+    gesture.current = null;
+    setDragPosition(null);
+    if (event.type !== 'pointerup' || !suppressClick.current) return;
+    const { top, bottom } = event.currentTarget.getBoundingClientRect();
+    const next = items[Math.round(start.getPosition(event.clientX))].id;
+    if (event.clientY >= top - 24 && event.clientY <= bottom + 24 && next !== active) onChange(next);
+  }
+
   return (
-    <nav className={`bottom-nav${active === 'home' ? ' bottom-nav--home' : active === 'activity' ? ' bottom-nav--benefits' : ''}`} aria-label="主要导航">
-      {items.map(item => {
+    <nav
+      className={`bottom-nav${active === 'activity' ? ' bottom-nav--benefits' : ''}`}
+      aria-label="主要导航"
+      data-sliding={dragPosition !== null || undefined}
+      onPointerMove={slide}
+      onPointerUp={finishSlide}
+      onPointerCancel={finishSlide}
+      onLostPointerCapture={finishSlide}
+    >
+      <span className="bottom-nav__lens" aria-hidden="true" style={{ translate: `${position * 100}%` }} />
+      {items.map((item, index) => {
         const Icon = item.icon;
         const selected = active === item.id;
         const showRewardBadge = item.id === 'activity' && !selected;
         return (
-          <button key={item.id} type="button" className={selected ? 'is-active' : ''} aria-current={selected ? 'page' : undefined} onClick={() => onChange(item.id)}>
+          <button
+            key={item.id}
+            type="button"
+            className={Math.round(position) === index ? 'is-active' : ''}
+            aria-current={selected ? 'page' : undefined}
+            onPointerDown={event => startSlide(event, index)}
+            onClick={event => {
+              // A captured drag also clicks its starting button. Keep keyboard activation independent.
+              if (!event.detail || !suppressClick.current) onChange(item.id);
+            }}
+          >
             <span><Icon aria-hidden="true" />{showRewardBadge && <b className="bottom-nav__reward-badge" aria-hidden="true">领奖励</b>}</span><small>{item.label}</small>
           </button>
         );
@@ -1623,7 +1679,7 @@ export default function JourneyApp() {
   const [firstCityInitial] = useState(() => {
     if (!persistFirstCityRewards) return emptyFirstCityRewards();
     const saved = loadFirstCityRewards();
-    return { ...saved, achievedTaskIds:saved.achievedTaskIds.filter(id => id === 'firstCity'), claims:[] };
+    return { ...saved, achievedTaskIds:saved.achievedTaskIds.filter(id => id === 'firstCity') };
   });
   const firstCityReturnRef = useRef(false);
   const firstCityPreviewTaskRef = useRef<'activation' | 'firstRoute' | null>(null);
@@ -1700,7 +1756,7 @@ export default function JourneyApp() {
     return routes.length?[{ ...city,kind:'city' as const,routes }]:[];
   })];
   const puzzle = usePuzzleTeam(puzzleDemo,puzzleCities.filter(c=>puzzleRoutes.some(r=>r.id===c.id)));
-  const firstCityRewards = useFirstCityRewards(firstCityInitial, state, deviceConnected, !isFirstUse, persistFirstCityRewards);
+  const firstCityRewards = useFirstCityRewards(firstCityInitial, state, deviceConnected, !isFirstUse, persistFirstCityRewards, coinRewards);
   const rewardCity = getJourneyCity(firstCityRewards.state.firstCityId ?? state.currentCityId)!;
   const systemReducedMotion = useReducedMotion();
   const reduceMotion = Boolean(systemReducedMotion || manualReducedMotion);
@@ -1909,7 +1965,7 @@ export default function JourneyApp() {
       setRouteCityId(null);
       setLegacyFeature('firstCityRewards');
       dispatch({ type:'NAVIGATE', page:'home' });
-      setNotice(willCompleteCurrentCity ? `首座城市已完成，可领取 ${formatRewardCents(FIRST_CITY_REWARDS.firstCity)} 奖励` : '路线已完成，首城进度已更新');
+      setNotice(willCompleteCurrentCity ? `首座城市已完成，可领取 ${formatRewardCoins(FIRST_CITY_REWARDS.firstCity)}` : '路线已完成，首城进度已更新');
       return;
     }
     if (willCompleteCurrentCity) {
@@ -2095,7 +2151,7 @@ export default function JourneyApp() {
     if (firstCityPreviewTaskRef.current === 'activation') {
       firstCityPreviewTaskRef.current = null;
       connectPreviewDevice();
-      setNotice('激活已完成，可领取奖励');
+      setNotice('激活成功，可领取金币');
     }
     setUtilityMode(null);
   };
@@ -2116,7 +2172,7 @@ export default function JourneyApp() {
       const previewRoute = nextRoute ?? routes.find(route => getRouteStatus(state, rewardCity.id, route.id) === 'completed');
       if (previewRoute) {
         firstCityRewards.completeRoute(rewardCity.id, previewRoute.id);
-        setNotice('首条路线已完成，可领取奖励');
+        setNotice('首条路线已完成，可领取金币');
       }
     }
     firstCityReturnRef.current = false;
@@ -2169,8 +2225,14 @@ export default function JourneyApp() {
             }}
           />
         </motion.div>
-        : legacyFeature === 'level' ? <motion.div className="screen-layer" key="journey-level" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><JourneyLevelView state={state} onBack={() => setLegacyFeature(null)} /></motion.div>
-        : legacyFeature === 'leaderboard' ? <motion.div className="screen-layer" key="leaderboard" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><LeaderboardView currentLevel={countryLevel.level} onBack={() => setLegacyFeature(null)} /></motion.div>
+        : legacyFeature === 'community' ? (
+          <motion.div className="screen-layer" key="community" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}>
+            <CommunityView onBack={() => setLegacyFeature(null)} onToast={showBenefitsToast}
+              tasks={coinRewards.communityTasks} onComplete={coinRewards.completeCommunity} onClaim={coinRewards.claimCommunity} />
+          </motion.div>
+        )
+        : legacyFeature === 'level' ? <motion.div className="screen-layer" key="journey-level" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><JourneyLevelView state={state} rank={defaultLeaderboardRank} onLeaderboard={() => setLegacyFeature('leaderboard')} onBack={() => setLegacyFeature(null)} /></motion.div>
+        : legacyFeature === 'leaderboard' ? <motion.div className="screen-layer" key="leaderboard" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><LeaderboardView currentLevel={countryLevel.level} onBack={() => setLegacyFeature('level')} /></motion.div>
         : legacyFeature === 'onlineSupport' ? <motion.div className="screen-layer" key="online-support" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><OnlineSupportView onBack={() => setLegacyFeature(null)} /></motion.div>
         : legacyFeature === 'hundredCities' ? (
           <motion.div className="screen-layer" key="hundred-cities" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}>
@@ -2216,7 +2278,7 @@ export default function JourneyApp() {
             coinBalance={coinRewards.balance} claimedCoinPeriods={coinRewards.claimedTeamPeriods}
             onClaimCoins={team => coinRewards.claimTeamRouteReward(team,puzzle.now())} onGoCoins={() => { setLegacyFeature(null); selectPrimaryTab('activity'); }} />}
         </motion.div>
-        : legacyFeature === 'firstCityRewards' ? <motion.div className="screen-layer" key="first-city-rewards" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><FirstCityRewardsView state={firstCityRewards.state} city={{ name:rewardCity.name, image:cityImageFor(rewardCity), total:rewardCity.routes.length }} storageFailed={firstCityRewards.storageFailed} onBack={() => setLegacyFeature(null)} onDevice={openFirstCityActivation} onContinue={continueFirstCityTask} onClaim={firstCityRewards.claim} /></motion.div>
+        : legacyFeature === 'firstCityRewards' ? <motion.div className="screen-layer" key="first-city-rewards" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><FirstCityRewardsView state={firstCityRewards.state} city={{ name:rewardCity.name, image:cityImageFor(rewardCity), total:rewardCity.routes.length }} storageFailed={firstCityRewards.storageFailed} onBack={() => setLegacyFeature(null)} onDevice={openFirstCityActivation} onContinue={continueFirstCityTask} onClaim={id => { setNotice(''); return firstCityRewards.claim(id); }} /></motion.div>
         : runningRoute && runningRouteData ? (
           <motion.div className="screen-layer" key="running" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <RunPlaybackView
@@ -2270,7 +2332,7 @@ export default function JourneyApp() {
         : routeSheetCity ? <motion.div className="screen-layer" key="legacy-route-list" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><CityRoutesView city={toLegacyCity(routeSheetCity, state)} cityCover={resolveCityCover(cityImageSource(routeSheetCity), 'cover')} routeItems={routeSheetCity.routes.map(route => toLegacyRouteItem(route, state))} completedRouteIndices={routeSheetCity.routes.filter(route => getCompletedRouteIds(state, routeSheetCity.id).includes(route.id)).map(route => route.order)} openRouteCount={getRouteListOpenCount(state, routeSheetCity.id)} onBack={closeCityRoutes} onRouteClick={openLegacyRoute} /></motion.div>
         : activeTab === 'profile' ? <motion.div className="screen-layer" key="profile" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><ProfilePage totals={totals} countryLevel={countryLevel} onDevice={() => setUtilityMode('device')} onLevel={() => openLegacyFeature('level')} onSettings={() => setUtilityMode('profile')} onFeature={label => setNotice(`${label} · 演示入口`)} /></motion.div>
         : activeTab === 'activity' ? <motion.div className="screen-layer" key="activity" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><EventsTab rewards={coinRewards} cityRelayPreview={puzzleDemo} onRun={() => selectPrimaryTab('home')} onToast={showBenefitsToast} onSelectMedalLottery={() => openLegacyFeature('medalLottery')} onSelectTeamRelay={() => openLegacyFeature('teamRelay')} onSelectHundredCities={() => openLegacyFeature('hundredCities')} /></motion.div>
-        : activeTab === 'world' ? <motion.div className="screen-layer" key="world" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><MapPage state={state} totals={totals} onOpenCity={openCity} onCities={() => setCityListOpen(true)} onLeaderboard={() => openLegacyFeature('leaderboard')} onCountryLevel={() => openLegacyFeature('level')} /></motion.div>
+        : activeTab === 'world' ? <motion.div className="screen-layer" key="world" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><MapPage state={state} totals={totals} onOpenCity={openCity} onCities={() => setCityListOpen(true)} onCommunity={() => openLegacyFeature('community')} onCountryLevel={() => openLegacyFeature('level')} /></motion.div>
         : <motion.div className="screen-layer" key="home" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
           <div className="screen-layer" inert={scenePickerOpen}>
             {selectedScene ? (
@@ -2280,7 +2342,7 @@ export default function JourneyApp() {
                   homeControls={<>
                     <div className="home-destination-actions">
                       <HomeRunModeButton modeName={selectedScene.label} onClick={openRunScenes} />
-                      <HomeCityListButton hasNewCity={newCityIds.length > 0} label="探索世界，切回城市卡片模式" onClick={() => selectRunScene(null)} />
+                      <HomeCityListButton hasNewCity={newCityIds.length > 0} label={`${CITY_CARD_MODE_LABEL}，切回城市卡片模式`} onClick={() => selectRunScene(null)} />
                     </div>
                     <HomeQuickActions deviceConnected={deviceConnected} onDevice={() => setUtilityMode('device')} onLegacyFeature={openLegacyFeature} />
                   </>}

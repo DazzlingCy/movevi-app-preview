@@ -9,11 +9,25 @@ import { getRouteRunners } from '../data/routeRunners';
 import { runSceneImage } from './runScenes';
 import { cityCoverPath, recommendationCoverPath, resolveLocalImage } from '../lib/localImages';
 
+const app = readFileSync(resolve('src/components/journey/JourneyApp.tsx'), 'utf8');
+const cityBlock = app.match(/const JOURNEY_CITY_IMAGES[^=]*= ([\s\S]*?);/)![1];
+const homeCityUrls = [...cityBlock.matchAll(/https:\/\/[^']+/g)].map(match => match[0]);
+
+function assertWebp(file: string) {
+  const bytes = readFileSync(resolve('public', file));
+  assert.ok(bytes.length > 100 && bytes.toString('ascii', 8, 12) === 'WEBP', `${file} is not a WebP image`);
+}
+
+test('each home city has a dedicated full-screen WebP cover', () => {
+  assert.ok(homeCityUrls.length > 0);
+  for (const url of homeCityUrls) {
+    assertWebp(cityCoverPath(LOCAL_IMAGE_MANIFEST[url], 'fullscreen'));
+  }
+});
+
 test('all default route covers, city covers and runner portraits have bundled files', () => {
-  const app = readFileSync(resolve('src/components/journey/JourneyApp.tsx'), 'utf8');
-  const cityBlock = app.match(/const JOURNEY_CITY_IMAGES[^=]*= ([\s\S]*?);/)![1];
   const routeUrls = Object.values(ROUTE_COVERS).flat().map(cover => cover.src);
-  const cityUrls = [...CITIES.map(city => city.image), ...[...cityBlock.matchAll(/https:\/\/[^']+/g)].map(match => match[0])];
+  const cityUrls = [...CITIES.map(city => city.image), ...homeCityUrls];
   const urls = [...routeUrls, ...cityUrls, ...getRouteRunners().avatars];
   for (const url of urls) {
     const file = LOCAL_IMAGE_MANIFEST[url];
@@ -28,10 +42,7 @@ test('all default route covers, city covers and runner portraits have bundled fi
     ...cityUrls.flatMap(url => (['cover', 'grid'] as const).map(size => cityCoverPath(LOCAL_IMAGE_MANIFEST[url], size))),
     ...routeUrls.flatMap(url => (['feature', 'thumbnail', 'list'] as const).map(size => recommendationCoverPath(LOCAL_IMAGE_MANIFEST[url], size))),
   ];
-  for (const file of new Set(variants)) {
-    const bytes = readFileSync(resolve('public', file));
-    assert.ok(bytes.length > 100 && bytes.toString('ascii', 8, 12) === 'WEBP', `${file} is not a WebP image`);
-  }
+  for (const file of new Set(variants)) assertWebp(file);
   assert.ok(existsSync('public/images/journey/attribution.json'));
 });
 

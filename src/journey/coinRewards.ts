@@ -1,4 +1,5 @@
 import { exerciseDay } from './dailyExercise';
+import { isFirstCityRewardClaim, type FirstCityRewardClaim } from './firstCityRewards';
 import { getJourneyRoute } from './data';
 import { COINS_PER_LANDMARK_MEDAL, getMedalLotteryStock, getRunMedals, medalPrizeCents, MEDAL_LOTTERY_DRAW_COST, MEDAL_LOTTERY_PRIZES, selectMedalLotteryPrize, type LandmarkMedal } from './medalLottery';
 import { duoGoalComplete, puzzleAllPieces, sharedPuzzleRoute, type PuzzleTeam } from './puzzleTeam';
@@ -21,6 +22,9 @@ export const WITHDRAWAL_TIERS = [1, 3, 5] as const;
 export const MAX_WITHDRAWAL_CENTS = 20_000;
 export const TEAM_SHARED_ROUTE_COINS = 500;
 export const TEAM_DUO_COINS = TEAM_SHARED_ROUTE_COINS * 2;
+export const COMMUNITY_REWARDS = { post: 5000, like: 100, comment: 200 } as const;
+export type CommunityAction = keyof typeof COMMUNITY_REWARDS;
+export type CommunityTasks = Record<CommunityAction, 'incomplete' | 'claimable' | 'claimed'>;
 export type WithdrawalTier = typeof WITHDRAWAL_TIERS[number];
 export type CoinTrack = 'mileage' | 'route';
 export const STARTER_COIN_REWARDS = { mileage: MILEAGE_REWARDS[0], route: ROUTE_REWARDS[0] } as const;
@@ -62,8 +66,46 @@ type CityRelayRewardEntry = {
   teamId?: string; periodId?: string;
 };
 type MileageTeamEntry = { kind: 'mileage-team-reward'; id: string; at: number; coins: number; teamId: string; targetName: string };
-export type CoinEntry = ExerciseEntry | BalanceEntry | CashExchangeEntry | CashEntry | StarterClaimEntry | MedalExchangeEntry | MedalDrawEntry | TeamRouteRewardEntry | CityRelayRewardEntry | MileageTeamEntry;
+type CommunityRewardEntry = { kind: 'community-reward'; id: string; at: number; coins: number; action: CommunityAction };
+type CommunityTaskEntry = { kind: 'community-task'; id: string; at: number; action: CommunityAction };
+export type CoinEntry = ExerciseEntry | BalanceEntry | CashExchangeEntry | CashEntry | StarterClaimEntry | FirstCityRewardClaim | MedalExchangeEntry | MedalDrawEntry | TeamRouteRewardEntry | CityRelayRewardEntry | MileageTeamEntry | CommunityTaskEntry | CommunityRewardEntry;
 export type CoinLedger = CoinEntry[];
+
+function isCommunityAction(action: unknown): action is CommunityAction {
+  return typeof action === 'string' && Object.hasOwn(COMMUNITY_REWARDS, action);
+}
+
+const communityRewardId = (action: CommunityAction, day: string) => `community-reward:${day}:${action}`;
+
+export function getCommunityTasks(ledger: CoinLedger, at: number): CommunityTasks {
+  const day = exerciseDay(at);
+  const tasks: CommunityTasks = { post: 'incomplete', like: 'incomplete', comment: 'incomplete' };
+  for (const entry of ledger) {
+    if (entry.kind !== 'community-reward' && entry.kind !== 'community-task') continue;
+    if (entry.id === communityRewardId(entry.action, day)) {
+      tasks[entry.action] = entry.kind === 'community-reward' ? 'claimed' : 'claimable';
+    }
+  }
+  return tasks;
+}
+
+// A completed task has no monetary value until claimed. Both states share one daily ID.
+export function completeCommunityTask(ledger: CoinLedger, action: CommunityAction, at: number): CoinLedger {
+  if (!validTimestamp(at) || !isCommunityAction(action)) return ledger;
+  const id = communityRewardId(action, exerciseDay(at));
+  if (ledger.some(entry => entry.id === id)) return ledger;
+  return [...ledger, { kind: 'community-task', id, at, action }];
+}
+
+export function recordCommunityReward(ledger: CoinLedger, action: CommunityAction, at: number): CoinLedger {
+  if (!validTimestamp(at) || !isCommunityAction(action)) return ledger;
+  const id = communityRewardId(action, exerciseDay(at));
+  const task = ledger.find(entry => entry.id === id);
+  if (task?.kind !== 'community-task' || task.action !== action || task.at > at) return ledger;
+  return ledger.map(entry => entry === task
+    ? { kind: 'community-reward', id, at, action, coins: COMMUNITY_REWARDS[action] }
+    : entry);
+}
 
 export function getTeamCoinReward(team: PuzzleTeam) {
   if (team.mode === 'duo') {
@@ -205,6 +247,11 @@ export function coinDayProgress(ledger: CoinLedger, at: number) {
   return { meters, routes, earned };
 }
 
+export function recordFirstCityReward(ledger: CoinLedger, claim: FirstCityRewardClaim): CoinLedger {
+  if (!isFirstCityRewardClaim(claim) || ledger.some(entry => entry.id === claim.id)) return ledger;
+  return [...ledger, claim];
+}
+
 function starterClaimId(track: CoinTrack, at: number) {
   return `starter-claim:${exerciseDay(at)}:${track}`;
 }
@@ -330,6 +377,10 @@ export function readCoinLedger(raw: string | null): CoinLedger {
           && Number.isSafeInteger(entry.meters) && entry.meters > 0 && Number.isSafeInteger(entry.reward?.mileage)
           && entry.reward.mileage >= 0 && entry.reward.mileage <= 380 && [0, 80, 100, 120].includes(entry.reward.route)
           && (entry.medals === undefined || (entry.completed && validMedals(entry.medals)))
+        : entry.kind === 'first-city-reward' ? isFirstCityRewardClaim(entry)
+        : entry.kind === 'community-reward' || entry.kind === 'community-task' ? isCommunityAction(entry.action)
+            && entry.id === communityRewardId(entry.action, exerciseDay(entry.at))
+            && (entry.kind === 'community-task' ? !('coins' in entry) : entry.coins === COMMUNITY_REWARDS[entry.action])
         : entry.kind === 'starter-claim'
           ? (entry.track === 'mileage' || entry.track === 'route')
             && entry.id === starterClaimId(entry.track, entry.at) && entry.coins === STARTER_COIN_REWARDS[entry.track as CoinTrack].coins

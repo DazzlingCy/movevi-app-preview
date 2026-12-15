@@ -77,6 +77,8 @@
   border-radius: 10px;
   background: #1b1d26;
 }
+:global(.destination-carousel:not(.is-browsing)) .progressHeader { text-shadow: 0 1px 5px #0009; }
+:global(.destination-carousel:not(.is-browsing)) .cityTotals { background: rgb(12 16 28 / 62%); }
 .cityTotals > div { display: grid; min-width: 0; gap: 4px; padding-inline: 10px; }
 .cityTotals > div + div { border-inline-start: 1px solid #ffffff12; }
 .cityTotals span { display: flex; align-items: center; gap: 5px; color: #bec1d0; font-size: 11px; line-height: 14px; }

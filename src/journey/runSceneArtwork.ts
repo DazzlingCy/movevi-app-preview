@@ -7,23 +7,18 @@ export function runSceneAthleteImage(mode: RunSceneArtwork, still = false) {
   return `${artworkBase}athlete-${mode}${still ? '-still' : ''}.webp`;
 }
 
-export function prefetchRunSceneAthlete(mode: RunSceneArtwork, includeMotion = false) {
-  const preload = (url: string, priority: 'low' | 'high') => {
-    if (requested.has(url)) return;
-    requested.add(url);
-    const link = document.createElement('link');
-    link.rel = 'preload';
-    link.as = 'image';
-    link.href = url;
-    link.setAttribute('fetchpriority', priority);
-    link.addEventListener('error', () => {
-      requested.delete(url);
-      link.remove();
-    }, { once: true });
-    document.head.append(link);
-  };
-  preload(runSceneAthleteImage(mode, true), includeMotion ? 'high' : 'low');
-  if (includeMotion && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    preload(runSceneAthleteImage(mode), 'high');
-  }
+export function prefetchRunSceneAthlete(mode: RunSceneArtwork, priority = false) {
+  const url = runSceneAthleteImage(mode, true);
+  if (requested.has(url)) return;
+  requested.add(url);
+  const link = document.createElement('link');
+  link.rel = 'preload';
+  link.as = 'image';
+  link.href = url;
+  link.setAttribute('fetchpriority', priority ? 'high' : 'low');
+  link.addEventListener('error', () => {
+    requested.delete(url);
+    link.remove();
+  }, { once: true });
+  document.head.append(link);
 }

@@ -59,6 +59,7 @@ export default function JourneyGlobe({ state, onOpenCity }: JourneyGlobeProps) {
   return (
     <WorldGlobe
       cities={cities}
+      animateIn={false}
       appearance="night"
       focusCityId={state.currentCityId}
       focusAltitude={2.16}

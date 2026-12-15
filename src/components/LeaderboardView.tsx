@@ -55,9 +55,11 @@ const equipmentTabs = [
   { id: 'walking-pad', label: '走步机', icon: Footprints, previewRank: 186 }
 ] as const;
 
+export const defaultLeaderboardRank = equipmentTabs[0].previewRank;
+
 export default function LeaderboardView({ onBack, currentLevel }: LeaderboardViewProps) {
   const [showRules, setShowRules] = useState(false);
-  const [category, setCategory] = useState<EquipmentCategory>('treadmill');
+  const [category, setCategory] = useState<EquipmentCategory>(equipmentTabs[0].id);
   const selectedEquipment = category === 'treadmill' ? equipmentTabs[0] : equipmentTabs[1];
   const ranking = [...leaderboardData[category]].sort((a, b) => b.level - a.level);
   const currentRank = selectedEquipment.previewRank;
@@ -66,7 +68,7 @@ export default function LeaderboardView({ onBack, currentLevel }: LeaderboardVie
   return (
     <main className={`leaderboard-page leaderboard-page--${category}`} id="main-content">
       <header className="leaderboard-header">
-        <button type="button" onClick={onBack} aria-label="返回世界页"><ChevronLeft /></button>
+        <button type="button" onClick={onBack} aria-label="返回环球等级"><ChevronLeft /></button>
         <div><h1>全球排行榜</h1></div>
         <button type="button" onClick={() => setShowRules(true)} aria-label="查看排行榜规则"><Info /><span>规则</span></button>
       </header>
