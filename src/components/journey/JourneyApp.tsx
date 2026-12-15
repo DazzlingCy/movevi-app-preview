@@ -1702,6 +1702,12 @@ export default function JourneyApp() {
   const [routeSuggestionSource, setRouteSuggestionSource] = useState<'daily' | null>(null);
   const [scenePickerOpen, setScenePickerOpen] = useState(false);
   const [selectedScene, setSelectedScene] = useState<RunSceneMode | null>(null);
+  const [showSceneRefreshGuide, setShowSceneRefreshGuide] = useState(true);
+  useEffect(() => {
+    if (!selectedScene || !showSceneRefreshGuide) return;
+    const timer = window.setTimeout(() => setShowSceneRefreshGuide(false), 4200);
+    return () => window.clearTimeout(timer);
+  }, [selectedScene, showSceneRefreshGuide]);
   const [sceneRoute, setSceneRoute] = useState<{ entry: SceneContent; route: JourneyRoute } | null>(null);
   const [mileageRoute, setMileageRoute] = useState<{ route: JourneyRoute; image: string; entry?: SceneContent; modeId?: string } | null>(null);
   const mileageScroll = useRef<{ teamId?: string; top: number }>();
@@ -1859,6 +1865,7 @@ export default function JourneyApp() {
     closeRunScenes();
   };
   const refreshSceneRoutes = useCallback((scene: RunSceneMode, entries: RunSceneMode['entries']) => {
+    setShowSceneRefreshGuide(false);
     setSelectedScene(current => current === scene ? { ...current, entries } : current);
   }, []);
   const openCityRoutesFromList = (cityId: string) => {
@@ -2339,6 +2346,7 @@ export default function JourneyApp() {
               <Fragment key={`${selectedScene.id}:${lastPreviewLead.current ?? ''}`}>
                 <RunSceneContentView
                   scene={selectedScene}
+                  showRefreshGuide={showSceneRefreshGuide}
                   homeControls={<>
                     <div className="home-destination-actions">
                       <HomeRunModeButton modeName={selectedScene.label} onClick={openRunScenes} />

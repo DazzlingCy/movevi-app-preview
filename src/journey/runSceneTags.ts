@@ -1,6 +1,7 @@
 import { LOCAL_IMAGE_MANIFEST } from '../data/localImageManifest';
 import { getRouteCover } from '../data/routeCovers';
 import { hasPublishedCityRoutes, JOURNEY_CITIES } from './data';
+import type { RunSceneArtwork } from './runSceneArtwork';
 import { getSceneContentRoute, RUN_SCENES, type RunScene, type RunSceneMode, type SceneContent } from './runScenes';
 
 // MOVE VI 全球实境跑内容标签体系与 APP 场景化推荐方案，第三节。
@@ -252,10 +253,10 @@ export const RUN_SCENE_TAG_GROUPS = TAG_GROUPS.map(group => ({
 }));
 
 export const RUN_SCENE_SIDEBAR_TAGS = ([
-  { key: 'purpose:改善久坐状态', label: '改善久坐' },
-  { key: 'lifestyle:周末居家', label: '周末居家' },
-  { key: 'training:坡度训练', label: '坡度训练' },
-] satisfies { key: RunSceneTagKey; label: string }[]).map(tag => ({
+  { key: 'purpose:改善久坐状态', label: '改善久坐', cover: 'desk-break', hue: 164, description: '起身走走，舒展肩背' },
+  { key: 'lifestyle:周末居家', label: '周末居家', cover: 'weekend-at-home', hue: 30, description: '在家慢跑，享受周末' },
+  { key: 'training:坡度训练', label: '坡度训练', cover: 'incline-training', hue: 205, description: '迎坡而上，提升耐力' },
+] satisfies { key: RunSceneTagKey; label: string; cover: RunSceneArtwork; hue: number; description: string }[]).map(tag => ({
   ...tag,
   mode: getTagMode(tag.key, tag.label),
 }));

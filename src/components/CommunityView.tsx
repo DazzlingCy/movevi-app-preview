@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, ChevronLeft, Heart, Mail, MessageCircle, Plus, SquarePen, UserRound, X } from 'lucide-react';
+import { Check, ChevronLeft, Heart, Mail, MessageCircle, Plus, Send, SquarePen, UserRound, X } from 'lucide-react';
 import { COMMUNITY_REWARDS, type CommunityAction, type CommunityTasks } from '../journey/coinRewards';
 import { COMMENT_LIMIT, followingPosts, type CommunityAuthor, type CommunityComment, type CommunityMessage, type CommunityPost, type ReportReason } from '../journey/community';
 import { communityPreview, useCommunity } from '../journey/useCommunity';
@@ -337,9 +337,11 @@ function PostDetail({ post, onLike, following, onBack, fromInbox, showReplies, c
         <button type="button" aria-label="取消回复" disabled={saving} onClick={() => setTarget(null)}><X size={16} /></button>
       </div>}
       <div className={styles.inputRow}>
-        <textarea ref={input} aria-label="评论内容" placeholder="写回复" rows={1} maxLength={COMMENT_LIMIT}
+        <textarea ref={input} aria-label="评论内容" placeholder="写回复…" rows={1} maxLength={COMMENT_LIMIT}
           value={draft} readOnly={saving} onChange={event => setDraft(event.target.value)} />
-        <button type="submit" disabled={saving || !draft.trim()}><span>{saving ? '发送中' : '发送'}</span></button>
+        <button type="submit" disabled={saving || !draft.trim()}>
+          <span>{saving ? '发送中' : <><Send size={16} aria-hidden="true" />发送</>}</span>
+        </button>
       </div>
     </form>
   </section>;

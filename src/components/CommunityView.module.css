@@ -281,15 +281,16 @@ body:has(.page) { --ios-status-color: #fff; }
   touch-action: none;
 }
 .rewards .receipt {
-  width: fit-content;
-  min-width: min(244px, 90%);
-  max-width: calc(100% - 28px);
+  width: min(208px, calc(100% - 28px));
+  max-width: 84dvh;
+  aspect-ratio: 1;
+  container-type: inline-size;
   padding: 0;
   border: 0;
   border-radius: 26px;
   background:
-    radial-gradient(ellipse 100px 95px at 18% 40%, #358e69, transparent),
-    linear-gradient(115deg, #105445, #0b352f 60%, #092923);
+    radial-gradient(ellipse 60% 48% at 50% 24%, #358e69, transparent),
+    linear-gradient(165deg, #105445, #0b352f 68%, #092923);
   box-shadow: inset 0 1px 0 #ffffff35, 0 14px 36px #051d1938, 0 3px 10px #051d191a;
 }
 .receipt:global(.modal-sheet)::before { display: none; }
@@ -297,29 +298,31 @@ body:has(.page) { --ios-status-color: #fff; }
   position: relative;
   overflow: hidden;
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 17px;
+  gap: 5cqi;
   width: 100%;
-  min-height: 116px;
-  padding: 18px 25px 18px 17px;
+  height: 100%;
+  padding: 0;
   border-radius: inherit;
   color: #f5fffc;
-  text-align: left;
+  text-align: center;
 }
 .receipt button:focus-visible { outline-color: #bafbe6; outline-offset: -4px; }
 .receipt button::before {
   content: '';
   position: absolute;
-  left: -52px;
-  width: 155px;
-  height: 52px;
+  top: 29%;
+  left: 50%;
+  width: 57%;
+  height: 19%;
   border-radius: 50%;
-  transform: rotate(-34deg);
+  transform: translate(-50%, -50%) rotate(-22deg);
   box-shadow: 0 0 0 1px #a0ffd446, 0 0 0 10px #99ffca0a, 0 0 0 11px #a0ffd42b, 0 0 0 21px #99ffca0a, 0 0 0 22px #a0ffd41a;
 }
-.receiptArt { position: relative; flex: none; }
-.receiptArt img { display: block; filter: drop-shadow(0 5px 7px #05281f55); }
+.receiptArt { position: relative; flex: none; width: 38%; }
+.receiptArt img { display: block; width: 100%; height: auto; filter: drop-shadow(0 5px 7px #05281f55); }
 .receiptArt::before, .receiptArt::after {
   content: '';
   position: absolute;
@@ -331,15 +334,11 @@ body:has(.page) { --ios-status-color: #fff; }
 }
 .receiptArt::before { right: 0; top: 1px; }
 .receiptArt::after { left: 0; bottom: 6px; width: 9px; }
-.receiptText { display: grid; gap: 5px; white-space: nowrap; }
-.receiptText > span { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 550; }
+.receiptText { display: grid; justify-items: center; gap: 2cqi; white-space: nowrap; }
+.receiptText > span { display: flex; align-items: center; gap: 6px; font-size: 7cqi; font-weight: 550; }
 .receiptText svg { color: #09352c; background: #86f3c6; stroke-width: 3.4; border-radius: 50%; padding: 2px; }
-.receiptText strong { color: #ffdb80; font: 750 36px/1.1 var(--font-body); letter-spacing: -.03em; }
-.receiptText small { font-size: 15px; font-weight: 600; letter-spacing: normal; }
-@media (max-width: 350px) {
-  .receipt button { gap: 13px; padding-inline: 14px 20px; }
-  .receiptText strong { font-size: 32px; }
-}
+.receiptText strong { color: #ffdb80; font: 750 17cqi/1.1 var(--font-body); letter-spacing: -.03em; }
+.receiptText small { font-size: 7.2cqi; font-weight: 600; letter-spacing: normal; }
 
 /* The feed and full-size post use the same content, in different reading order. */
 .post { padding: 14px var(--gutter) 2px; background: var(--paper); }
@@ -476,36 +475,67 @@ body:has(.page) { --ios-status-color: #fff; }
 .replies footer { margin: 0 -5px 0 31px; color: var(--secondary); }
 .replies footer button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; min-width: 44px; padding-inline: 8px; font-size: 13px; }
 .comment {
+  --reply-height: 44px;
   flex: none;
-  padding: 10px var(--gutter) max(20px, calc(env(safe-area-inset-bottom, 0px) + 8px));
-  border-top: .5px solid var(--line);
-  background: var(--toolbar);
+  padding: 12px var(--gutter) max(20px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+  border-top: 1px solid rgb(20 46 36 / 7%);
+  background: var(--paper);
+  box-shadow: 0 -4px 14px rgb(16 46 32 / 3%);
 }
 .inputRow, .target { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.target { color: var(--accent); font-size: 13px; padding-bottom: 5px; }
-.target button { display: grid; place-items: center; width: 44px; height: 44px; margin-block: -6px; }
+.target { color: var(--accent); font-size: 13px; padding: 0 0 6px 8px; }
+.target span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.target button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -6px -10px -6px 0; }
+.inputRow { align-items: flex-end; }
 .inputRow textarea {
   flex: 1;
   min-width: 0;
   display: block;
   resize: none;
   field-sizing: content;
+  min-height: var(--reply-height);
   max-height: min(120px, 24dvh);
-  padding: 10px 14px;
+  padding: 10px 15px;
   border-radius: 22px;
-  border: 1px solid #d0d9d5;
-  background: var(--paper);
+  border: 1px solid transparent;
+  background: var(--fill);
   font: inherit;
   color: var(--ink);
   caret-color: var(--accent);
   font-size: 16px;
-  line-height: 1.4;
+  line-height: 22px;
 }
-.inputRow textarea:focus { outline: none; border-color: var(--accent); }
-.inputRow textarea::placeholder { color: var(--secondary); opacity: 1; }
-.inputRow > button { display: grid; place-items: center; min-height: 44px; border-radius: 22px; }
-.inputRow > button span { min-width: 72px; line-height: 36px; border-radius: 18px; font-weight: 600; color: var(--paper); background: var(--accent); }
-.inputRow > button:disabled span { background: var(--fill); color: var(--secondary); }
+.inputRow textarea:focus {
+  outline: none;
+  border-color: rgb(0 120 95 / 65%);
+  box-shadow: 0 0 0 3px rgb(0 120 95 / 6%);
+  background: var(--paper);
+}
+.inputRow textarea::placeholder { color: #717e79; font-size: 15px; opacity: 1; }
+.inputRow > button { flex: none; border-radius: 22px; }
+.inputRow > button span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 82px;
+  height: var(--reply-height);
+  padding-inline: 12px;
+  border-radius: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--paper);
+  background: var(--accent);
+}
+.inputRow > button:disabled span { background: #e6f4ef; color: #507c72; }
+@media (prefers-reduced-motion: no-preference) {
+  :global([data-reduced-motion="false"]) .inputRow textarea {
+    transition: background-color .16s, border-color .16s, box-shadow .16s;
+  }
+  :global([data-reduced-motion="false"]) .inputRow button span {
+    transition: background-color .16s, color .16s;
+  }
+}
 :global(.phone-shell):has(.page) > :global(.toast.toast--above-nav) {
   bottom: calc(max(12px, env(safe-area-inset-bottom)) + 72px);
   padding: 10px 18px;

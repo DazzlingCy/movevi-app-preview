@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
-import { ArrowDown } from 'lucide-react';
-import { getNextRunScenePreviewEntries } from '../journey/runSceneTags';
+import { ChevronDown, RefreshCw } from 'lucide-react';
+import { runSceneCover } from '../journey/runSceneArtwork';
+import { getNextRunScenePreviewEntries, RUN_SCENE_SIDEBAR_TAGS } from '../journey/runSceneTags';
 import { getSceneContentRoute, runSceneImage, type RunSceneMode, type SceneContent } from '../journey/runScenes';
 import type { JourneyRoute } from '../journey/types';
-import RunSceneFlatArtwork, { type RunSceneArtwork } from './RunSceneFlatArtwork';
 import styles from './DailyRouteRecommendationsView.module.css';
 
 interface Props {
   scene: RunSceneMode;
+  showRefreshGuide: boolean;
   homeControls: ReactNode;
   scrollTop: number;
   onScrollTopChange: (scrollTop: number) => void;
@@ -29,28 +30,23 @@ interface RefreshResult {
 const refreshDistance = 64;
 const drawerSwipeDistance = 64;
 const drawerSwipeAspect = 1.4;
-const refreshOffset = 74;
-const maxPullOffset = 88;
-const sceneArtwork: Partial<Record<RunSceneMode['id'], { mode: RunSceneArtwork; hue: number; description: string }>> = {
-  'tag:purpose:改善久坐状态': { mode: 'desk-break', hue: 172, description: '久坐后动一动，放松身体' },
-  'tag:lifestyle:周末居家': { mode: 'weekend-at-home', hue: 32, description: '在家跑一程，轻松过周末' },
-  'tag:training:坡度训练': { mode: 'incline-training', hue: 134, description: '跟着坡道节奏，练练耐力' },
-};
+const refreshOffset = 48;
+const maxPullOffset = 72;
 
 function SceneRouteCover({ entry, route, priority = false, previous = false, isNew = false }: SceneRouteCard & { priority?: boolean; previous?: boolean; isNew?: boolean }) {
+  const name = route.name.split('·')[0].trim();
   return (
     <span className={styles.sceneCover} data-previous={previous || undefined} aria-hidden={previous || undefined}>
       <img className={styles.image} src={runSceneImage(entry, 'card')} alt="" decoding="async" draggable={false}
         loading={priority || previous ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} />
-      <strong className={styles.sceneRouteName}>{route.name.replace(/\s*·\s*/g, ' ')}</strong>
+      <strong className={styles.sceneRouteName} data-long={name.length >= 8 || undefined}>{name}</strong>
       {isNew && <span className={styles.sceneNewRouteTag} aria-hidden="true">新</span>}
     </span>
   );
 }
 
-export default function RunSceneContentView({ scene, homeControls, scrollTop, onScrollTopChange, onOpenRunScenes, onRefreshRoutes, onRouteClick }: Props) {
+export default function RunSceneContentView({ scene, showRefreshGuide, homeControls, scrollTop, onScrollTopChange, onOpenRunScenes, onRefreshRoutes, onRouteClick }: Props) {
   const scrollRegion = useRef<HTMLDivElement>(null);
-  const hero = useRef<HTMLDivElement>(null);
   const initialScrollTop = useRef(scrollTop);
   const gesture = useRef<{ id: number; x: number; y: number; action: 'refresh' | 'drawer' | null } | null>(null);
   const blockClick = useRef(false);
@@ -61,9 +57,7 @@ export default function RunSceneContentView({ scene, homeControls, scrollTop, on
   const [refreshResult, setRefreshResult] = useState<RefreshResult | null>(null);
   const refreshing = pendingEntries !== null;
   const newCovers = refreshResult?.newCovers;
-  const artwork = sceneArtwork[scene.id];
-  const artworkFolder = `${import.meta.env.BASE_URL}images/run-scenes/`;
-  const illustration = `${artworkFolder}refresh-${artwork?.mode ?? 'runner'}.webp`;
+  const artwork = RUN_SCENE_SIDEBAR_TAGS.find(({ mode }) => mode.id === scene.id);
   const backdropStyle = { '--scene-background-hue': artwork?.hue ?? scene.backdropHue } as CSSProperties;
   const pullOffset = maxPullOffset * (1 - Math.exp(-pullDistance / maxPullOffset));
   const pullStyle = {
@@ -178,7 +172,12 @@ export default function RunSceneContentView({ scene, homeControls, scrollTop, on
         onClickCapture={event => { if (refreshing || (event.detail > 0 && blockClick.current)) event.stopPropagation(); }}>
         <span className="sr-only" role="status">{refreshing ? '正在更新路线' : refreshResult && '路线已更新'}</span>
         <div className={styles.sceneLayout}>
-          <div className={styles.sceneHero} ref={hero}>
+          <div className={styles.sceneHero}>
+            {artwork && (
+              <div className={styles.scenePhoto} data-mode={artwork.cover}>
+                <img src={runSceneCover(artwork.cover)} alt="" draggable={false} fetchPriority="high" />
+              </div>
+            )}
             <div className={styles.sceneIntro}>
               <h1>{scene.label}</h1>
               {artwork && <p>{artwork.description}</p>}
@@ -191,15 +190,14 @@ export default function RunSceneContentView({ scene, homeControls, scrollTop, on
               onScrollTopChange(scrollTop);
             }}>
             <div className={styles.scenePullStatus} aria-hidden="true">
-              <img src={illustration} width="82" height="56" alt="" draggable={false} />
-              {(pullDistance > 0 || refreshing) && <span className={styles.scenePullCopy}>
+              {(pullDistance > 0 || refreshing) && <>
+                <RefreshCw size={15} />
                 {refreshing ? '正在更新路线' : pullDistance >= refreshDistance ? '松开刷新' : '下拉刷新'}
-                <span className={styles.scenePullMeter} />
-              </span>}
+              </>}
             </div>
             <div className={styles.sceneRouteList}>
               {routes.length > 0 ? (
-                <ul className={styles.sceneGrid} role="list" aria-label="路线" aria-busy={refreshing} aria-keyshortcuts="R" aria-description="按 R 键刷新路线"
+                <ul className={styles.sceneGrid} role="list" aria-label="路线" aria-busy={refreshing} aria-keyshortcuts="R" aria-description="下拉或按 R 键刷新路线"
                   onKeyDown={event => {
                     if (event.key.toLowerCase() !== 'r' || event.altKey || event.ctrlKey || event.metaKey || event.repeat || refreshing) return;
                     event.preventDefault();
@@ -215,7 +213,7 @@ export default function RunSceneContentView({ scene, homeControls, scrollTop, on
                     return (
                       <li key={entry.image} data-flipping={flipping || undefined} data-new-route={isNew || undefined}
                         style={flipping ? { '--reveal-delay': `${revealDelay}ms` } as CSSProperties : undefined}>
-                        <button className={styles.sceneCard} type="button" aria-description={isNew ? '本次刷新换入的路线' : undefined} onClick={() => {
+                        <button className={styles.sceneCard} type="button" aria-label={route.name.replace(/\s*·\s*/g, ' ')} aria-description={isNew ? '本次刷新换入的路线' : undefined} onClick={() => {
                           onScrollTopChange(scrollRegion.current?.scrollTop ?? 0);
                           onRouteClick(entry, route);
                         }}>
@@ -230,16 +228,17 @@ export default function RunSceneContentView({ scene, homeControls, scrollTop, on
                 </ul>
               ) : <p className={styles.empty}>暂无可用路线</p>}
               {routes.length > 0 && (
-                <p className={styles.sceneRefreshHint}>
-                  <ArrowDown aria-hidden="true" size={11} />
-                  下拉刷新
-                </p>
+                <div className={styles.sceneRefreshHint} data-guide={showRefreshGuide || undefined} aria-hidden="true">
+                  <span><ChevronDown size={14} />下拉刷新路线</span>
+                  <svg width="24" height="8" viewBox="0 0 24 8" fill="none">
+                    <path d="M2 2L11 5Q12 5.35 13 5L22 2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  </svg>
+                </div>
               )}
             </div>
           </div>
         </div>
       </div>
-      {artwork && <RunSceneFlatArtwork mode={artwork.mode} hero={hero} image={`${artworkFolder}flat-${artwork.mode}.webp`} />}
     </main>
   );
 }
