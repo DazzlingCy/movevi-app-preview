@@ -11,7 +11,7 @@
 .panel {
   isolation: isolate;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   min-width: 0;
   min-height: 0;
   border-inline-end: 1px solid rgb(255 255 255 / 10%);
@@ -21,7 +21,7 @@
 }
 .header { padding: max(20px, env(safe-area-inset-top)) 16px 18px; }
 .header h1 { margin: 0; font-size: 25px; font-weight: 700; line-height: 1.2; }
-.scroll { overflow: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 16px max(18px, env(safe-area-inset-bottom)); scrollbar-width: none; }
+.scroll { container-type: size; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 4px 16px; scrollbar-width: none; }
 .scroll::-webkit-scrollbar { display: none; }
 
 .cityMode {
@@ -44,6 +44,71 @@
 }
 .cityMode > svg { flex: none; }
 .quickCheck { position: absolute; inset-inline-end: 12px; }
+.shortcuts {
+  --shortcut-size: clamp(54px, 15vw, 60px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--shortcut-size);
+  gap: 12px;
+  padding: 12px 16px max(24px, calc(12px + env(safe-area-inset-bottom)));
+}
+.shortcuts button {
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  align-items: center;
+  min-height: var(--shortcut-size);
+  padding: 0;
+  overflow: hidden;
+  border-radius: 999px;
+  border: 0;
+  background:
+    radial-gradient(ellipse 85% 110% at 100% 110%, var(--glow), transparent 80%),
+    linear-gradient(160deg, #ffffff30, #ffffff06 45%, #ffffff10),
+    var(--surface);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  backdrop-filter: blur(18px) saturate(165%);
+  color: #fff;
+  box-shadow: 0 6px 16px #06091226, 0 2px 4px #06091216,
+    inset 0 2px 5px #ffffff21, inset 0 -2px 6px #fff1;
+  text-shadow: 0 1px 3px #00131644;
+  font-size: 17px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.aiMode {
+  --surface: rgb(0 109 93 / 60%);
+  --glow: #5af7cd52;
+  --tint: #a3ffe2;
+}
+.calendarMode {
+  --surface: rgb(82 120 181 / 32%);
+  --glow: #98bfff42;
+  --tint: #dfedff;
+}
+.shortcuts svg { flex: none; color: var(--tint); }
+.aiMode svg { fill: currentColor; filter: drop-shadow(0 0 7px #6dffcf4d); }
+.shortcuts button::before, .shortcuts button::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.shortcuts button::before {
+  padding: 1px;
+  background: linear-gradient(155deg, #ffffffe0, #ffffff36 32%, #ffffff0a 60%, #ffffff9c);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.shortcuts button::after {
+  background: radial-gradient(ellipse 64% 85% at 24% -23%, #ffffff57, transparent 80%);
+}
 .tagChoices {
   display: grid;
   gap: 10px;
@@ -55,8 +120,9 @@
   display: flex;
   align-items: flex-end;
   width: 100%;
-  min-height: 106px;
-  max-height: 156px;
+  min-height: 84px;
+  /* The footer has its own row. Reserve the city button, gaps and rounding here. */
+  max-height: clamp(84px, calc((100cqh - 98px) / 3), 156px);
   aspect-ratio: 2;
   overflow: hidden;
   padding: 12px;
@@ -106,6 +172,7 @@
   mix-blend-mode: screen;
 }
 .cityMode:focus-visible,
+.shortcuts button:focus-visible,
 .tagCard:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
@@ -115,8 +182,21 @@
     background: rgb(255 255 255 / 9%);
   }
   .tagCard[aria-pressed='false']:hover { border-color: rgb(255 255 255 / 60%); }
+  .shortcuts button:hover { filter: brightness(1.09); }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .shortcuts button { transition: transform .36s cubic-bezier(.2, 1.55, .4, 1), filter .2s ease; }
+  .shortcuts button::after { transition: transform .3s var(--ease); }
+  .shortcuts button:active { transform: scale(.97, .94); transition-duration: .1s; }
+  .shortcuts button:active::after { transform: translate(28%, 12%); transition-duration: .12s; }
+}
+.shortcuts button:active { filter: brightness(1.2); }
 .cityMode:active, .tagCard:active { opacity: .78; }
+@media (prefers-reduced-transparency: reduce) {
+  .shortcuts button { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .aiMode { --surface: #154b43; }
+  .calendarMode { --surface: #303d55; }
+}
 @media (forced-colors: active) {
   .cityMode[aria-pressed='true'],
   .tagCard[aria-pressed='true'] {

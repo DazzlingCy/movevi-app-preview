@@ -68,6 +68,23 @@ function SceneFilm({ mode, paused }: { mode: RunSceneArtwork; paused: boolean })
   );
 }
 
+export function SceneRouteButton({ entry, route, priority, previous, isNew, onClick }: SceneRouteCard & {
+  priority: boolean;
+  previous?: SceneRouteCard;
+  isNew?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button className={styles.sceneCard} type="button" aria-label={route.name.replace(/\s*·\s*/g, ' ')}
+      aria-description={isNew ? '本次刷新换入的路线' : undefined} onClick={onClick}>
+      <span className={styles.sceneCardFaces}>
+        {previous && <SceneRouteCover {...previous} previous />}
+        <SceneRouteCover entry={entry} route={route} priority={priority} isNew={isNew} />
+      </span>
+    </button>
+  );
+}
+
 function SceneRouteCover({ entry, route, priority = false, previous = false, isNew = false }: SceneRouteCard & { priority?: boolean; previous?: boolean; isNew?: boolean }) {
   const name = route.name.split('·')[0].trim();
   return (
@@ -250,15 +267,11 @@ export default function RunSceneContentView({ scene, reduceMotion, scenePickerOp
                     return (
                       <li key={entry.image} data-flipping={flipping || undefined} data-new-route={isNew || undefined}
                         style={flipping ? { '--reveal-delay': `${revealDelay}ms` } as CSSProperties : undefined}>
-                        <button className={styles.sceneCard} type="button" aria-label={route.name.replace(/\s*·\s*/g, ' ')} aria-description={isNew ? '本次刷新换入的路线' : undefined} onClick={() => {
-                          onScrollTopChange(scrollRegion.current?.scrollTop ?? 0);
-                          onRouteClick(entry, route);
-                        }}>
-                          <span className={styles.sceneCardFaces}>
-                            {flipping && <SceneRouteCover entry={before.entry} route={before.route} previous />}
-                            <SceneRouteCover entry={entry} route={route} priority={index < 3} isNew={isNew} />
-                          </span>
-                        </button>
+                        <SceneRouteButton entry={entry} route={route} previous={flipping ? before : undefined}
+                          priority={index < 3} isNew={isNew} onClick={() => {
+                            onScrollTopChange(scrollRegion.current?.scrollTop ?? 0);
+                            onRouteClick(entry, route);
+                          }} />
                       </li>
                     );
                   })}

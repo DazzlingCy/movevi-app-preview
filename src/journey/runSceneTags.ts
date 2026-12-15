@@ -185,6 +185,7 @@ const publishedRouteEntries = JOURNEY_CITIES.filter(city => hasPublishedCityRout
 const refreshPool = Array.from(new Map<string, SceneContent>(
   [...sceneRoutes.map(({ entry }) => entry), ...publishedRouteEntries].map(entry => [entry.coverImage ?? entry.image, entry]),
 ).values());
+export { refreshPool as RUN_SCENE_ROUTE_POOL };
 
 function takeRandomRoutes(available: SceneContent[], count: number) {
   const entries: SceneContent[] = [];

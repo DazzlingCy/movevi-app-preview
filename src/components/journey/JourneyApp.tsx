@@ -49,6 +49,9 @@ import { useCoinRewards } from '../../journey/useCoinRewards';
 import { getDailyRouteRecommendations, type DailyRouteRecommendation } from '../../journey/routeRecommendations';
 import DailyRouteRecommendationsView from '../DailyRouteRecommendationsView';
 import RunSceneView from '../RunSceneView';
+import type { AiWorkoutSession } from '../AiWorkoutView';
+import type { WorkoutPlan } from '../../journey/workoutPlan';
+import { finishWorkoutDay } from '../../journey/workoutCalendar';
 import { CITY_CARD_MODE_LABEL, getSceneContentRoute, runSceneImage, type RunSceneMode, type SceneContent } from '../../journey/runScenes';
 import type { RunSpeed } from '../../journey/runSpeed';
 import { defaultRunExperience, getRunModeExperience, type RunMusicTrack } from '../../journey/runModeExperience';
@@ -62,6 +65,7 @@ import WeekendMedleyView from '../WeekendMedleyView';
 import Modal from './Modal';
 
 const JourneyGlobe = lazy(() => import('./JourneyGlobe'));
+const AiWorkoutView = lazy(() => import('../AiWorkoutView'));
 
 const JOURNEY_CITY_SEQUENCE: JourneyCity[] = JOURNEY_SEQUENCE
   .map(cityId => getJourneyCity(cityId))
@@ -1700,8 +1704,13 @@ export default function JourneyApp() {
   const [cityListOpen, setCityListOpen] = useState(false);
   const [routeCityId, setRouteCityId] = useState<string | null>(null);
   const [routeSuggestionSource, setRouteSuggestionSource] = useState<'daily' | null>(null);
-  const [scenePickerOpen, setScenePickerOpen] = useState(false);
+  const [scenePickerFocus, setScenePickerFocus] = useState<'title' | 'ai' | 'calendar' | null>(null);
+  const scenePickerOpen = scenePickerFocus !== null;
+  const [aiWorkout, setAiWorkout] = useState<AiWorkoutSession | null>(null);
+  const [savedWorkoutPlan, setSavedWorkoutPlan] = useState<WorkoutPlan>();
   const [selectedScene, setSelectedScene] = useState<RunSceneMode | null>(null);
+  const sceneModeId = aiWorkout ? aiWorkout.plan?.modeId ?? aiWorkout.selectedRoute?.modeId : selectedScene?.id;
+  const workoutTarget = aiWorkout?.plan?.weeks[aiWorkout.weekIndex ?? 0]?.target;
   const [showSceneRefreshGuide, setShowSceneRefreshGuide] = useState(true);
   useEffect(() => {
     if (!selectedScene || !showSceneRefreshGuide) return;
@@ -1846,8 +1855,8 @@ export default function JourneyApp() {
     setRouteCityId(cityId);
     setSelectedRouteId(routeId);
   };
-  const openRunScenes = () => setScenePickerOpen(true);
-  const closeRunScenes = () => setScenePickerOpen(false);
+  const openRunScenes = () => setScenePickerFocus('title');
+  const closeRunScenes = () => setScenePickerFocus(null);
   const selectRunScene = (choice: RunSceneChoice | null) => {
     let scene: RunSceneMode | null = null;
     if (choice) {
@@ -1890,7 +1899,7 @@ export default function JourneyApp() {
     if (status === 'revealed' || status === 'completed') setSelectedRouteId(route.id);
   };
   const startRun = (route: JourneyRoute, {
-    fromRecommendation = false, scene, modeId = scene ? selectedScene?.id : undefined, speed,
+    fromRecommendation = false, scene, modeId = scene ? sceneModeId : undefined, speed,
   }: { fromRecommendation?: boolean; scene?: SceneContent; modeId?: string; speed?: RunSpeed } = {}) => {
     const cityStatus = getCityStatus(state, route.cityId);
     const routeStatus = getRouteStatus(state, route.cityId, route.id);
@@ -1901,7 +1910,7 @@ export default function JourneyApp() {
     exerciseSessionId.current = `run-${crypto.getRandomValues(new Uint32Array(4)).join('-')}`;
     const teamRun=puzzleDemo?mileageTeam.startRun({cityId:route.cityId,routeId:route.id,modeId}):undefined;
     const { track, smartSpeed } = getRunModeExperience(modeId);
-    const runningSpeed: RunSpeed | undefined = speed?.mode === 'smart' && smartSpeed ? { ...speed, profile: smartSpeed.profile } : speed;
+    const runningSpeed: RunSpeed | undefined = speed?.mode === 'smart' && !speed.profile && smartSpeed ? { ...speed, profile: smartSpeed.profile } : speed;
     startRunMedia(track);
     if (!deviceConnected) connectPreviewDevice();
     const categoryLabel = modeId ? (selectedScene?.id === modeId ? selectedScene.label : findMileageMode(modeId)?.label) : undefined;
@@ -1936,14 +1945,27 @@ export default function JourneyApp() {
     demo: coinRewards.demo,
     tracking: !!route && coinRewards.trackWorkouts,
   });
-  const completeRun = (result: RunResult, evidence?: CoinExerciseEvidence) => {
+  const completeRun = (result: RunResult, evidence?: CoinExerciseEvidence, routeCompleted?: boolean) => {
     if (!runningRoute || !exerciseSessionId.current) return;
     const { route, scene, teamRun } = runningRoute;
     const fromMileageTeam = !!mileageRoute;
     setMileageRoute(null);
+    const plan = aiWorkout?.plan;
+    if (plan && aiWorkout.trainingDate) {
+      const updated = finishWorkoutDay(plan, aiWorkout.trainingDate, result.durationSeconds);
+      if (updated !== plan) {
+        setAiWorkout({ ...aiWorkout, plan: updated });
+        setSavedWorkoutPlan(saved => saved?.createdAt === plan.createdAt ? updated : saved);
+      }
+    } else setAiWorkout(null);
     if(teamRun&&evidence?.source==='playback'&&evidence.teamMeters)void mileageTeam.finishRun(teamRun,evidence.teamMeters);
     const coinResult = saveRunCoins(route, evidence, !!scene?.preview);
     recordCompletedExercise(result);
+    if (plan && (!routeCompleted || !runningRoute.countsForJourney)) {
+      setRunningRoute(null);
+      setSelectedRouteId(null);
+      return;
+    }
     if (coinResult && evidence?.source !== 'playback' && !isCoinRouteComplete(coinResult.workout)) {
       setRunningRoute(null);
       setSelectedRouteId(null);
@@ -1996,6 +2018,9 @@ export default function JourneyApp() {
     }
   };
   const resetDemo = () => {
+    setSavedWorkoutPlan(undefined);
+    setAiWorkout(null);
+    setSceneRoute(null);
     if (nextStationFocusTimerRef.current) window.clearTimeout(nextStationFocusTimerRef.current);
     nextStationFocusTimerRef.current = null; firstCityReturnRef.current = false; firstCityRewards.reset(); firstCityPreviewTaskRef.current = null; setDeviceConnected(false); setStartupConnectionSucceeded(false); setDeviceConnectionAcknowledged(false); setLegacyFeature(null); dispatch({ type: 'RESET_DEMO' }); setActiveTab('home'); setHomeCityId('tokyo'); setFocusNextStation(false); setCityListOpen(false); setUtilityMode(null); setRouteCityId(null); setSelectedRouteId(null); setRunningRoute(null); setSelectedCandidateId(null); setRouteSuggestionSource(null); setSelectedScene(null); setNotice('演示状态已恢复');
   };
@@ -2200,7 +2225,7 @@ export default function JourneyApp() {
   const pendingCity = state.pendingNextCityId ? getJourneyCity(state.pendingNextCityId) : undefined;
   const showDeviceConnectedPrompt = startupConnectionSucceeded && deviceConnected && !deviceConnectionAcknowledged
     && !isFirstUse && activeTab === 'home' && state.currentPage === 'home'
-    && !routeSheetCity && !recommendationsOpen && !scenePickerOpen && !sceneRoute && !runningRoute && !activityRoute && !runningActivityRoute
+    && !routeSheetCity && !recommendationsOpen && !scenePickerOpen && !aiWorkout && !sceneRoute && !runningRoute && !activityRoute && !runningActivityRoute
     && !legacyFeature && !cityListOpen && !utilityMode;
 
   return (
@@ -2293,6 +2318,7 @@ export default function JourneyApp() {
               musicTrack={runningRoute.musicTrack}
               trackTeamMileage={!!runningRoute.teamRun}
               initialSpeed={runningRoute.speed}
+              workoutTarget={workoutTarget}
               categoryLabel={runningRoute.categoryLabel}
               useActualStats={!!runningRoute.scene?.preview}
               cityId={runningRouteData.cityId} cityName={runningCity?.name ?? runningRoute.scene?.title}
@@ -2302,12 +2328,13 @@ export default function JourneyApp() {
                 : toLegacyRouteItem(runningRouteData, state, recommendationsOpen)}
               coinRewards={runCoinRewards(runningRouteData)}
               onExit={() => {
+                exerciseSessionId.current = null;
                 setRunningRoute(null);
                 if (mileageRoute) return;
                 if (runningRoute.scene) setSceneRoute({ entry: runningRoute.scene, route: runningRouteData });
                 else { setRouteCityId(runningRouteData.cityId); setSelectedRouteId(runningRouteData.id); }
               }}
-              onComplete={(stats, evidence) => completeRun({ distanceKm: stats.distance, durationSeconds: stats.duration, calories: stats.calories }, evidence)}
+              onComplete={(stats, evidence) => completeRun({ distanceKm: stats.distance, durationSeconds: stats.duration, calories: stats.calories }, evidence, stats.routeCompleted)}
             />
           </motion.div>
         )
@@ -2319,8 +2346,21 @@ export default function JourneyApp() {
             <RouteDetailView cityId={sceneRoute.route.cityId} routeIndex={sceneRoute.route.order}
               image={runSceneImage(sceneRoute.entry)} routeOverride={toSceneRouteItem(sceneRoute.route, sceneRoute.entry, state)}
               exampleRoute={!!sceneRoute.entry.preview} onBack={() => setSceneRoute(null)} chooseSpeed
-              smartSpeedDescription={getRunModeExperience(selectedScene?.id).smartSpeed?.description}
-              onStart={speed => startRun(sceneRoute.route, { scene: sceneRoute.entry, speed })} />
+              workoutTarget={workoutTarget}
+              smartSpeedDescription={workoutTarget ? '按计划热身、慢跑和放松' : getRunModeExperience(sceneModeId).smartSpeed?.description}
+              onStart={speed => startRun(sceneRoute.route, { scene: sceneRoute.entry, modeId: sceneModeId, speed })} />
+          </motion.div>
+        )
+        : aiWorkout ? (
+          <motion.div className="screen-layer" key="ai-workout" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <Suspense fallback={<div role="status">正在加载运动路线…</div>}>
+              <AiWorkoutView session={aiWorkout} saved={savedWorkoutPlan} onSavedChange={setSavedWorkoutPlan} reduceMotion={reduceMotion}
+                onBack={() => { setAiWorkout(null); setScenePickerFocus(aiWorkout.fromCalendar ? 'calendar' : 'ai'); }}
+                onRouteClick={(entry, route, session) => {
+                  setAiWorkout({ ...session, fromCalendar: aiWorkout.fromCalendar });
+                  setSceneRoute({ entry, route });
+                }} />
+            </Suspense>
           </motion.div>
         )
         : routeSheetCity && selectedRouteData ? <motion.div className="screen-layer" key="legacy-route-detail" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><RouteDetailView cityId={routeSheetCity.id} routeIndex={selectedRouteData.order} image={cityImageFor(routeSheetCity)} routeOverride={toLegacyRouteItem(selectedRouteData, state, recommendationsOpen)} currentJourney={{ name:currentCity.name, image:cityImageFor(currentCity), completed:currentCityCompletedRoutes, total:currentCity.routes.length }} onContinueJourney={continueCurrentJourney} unselectedCityName={!recommendationsOpen && !['current', 'completed'].includes(getCityStatus(state, routeSheetCity.id)) ? routeSheetCity.name : undefined} onBack={closeRouteDetail} onStart={startSelectedRoute} /></motion.div>
@@ -2370,7 +2410,12 @@ export default function JourneyApp() {
           <AnimatePresence>
             {scenePickerOpen && (
               <motion.div className="screen-layer run-scene-layer" key="run-scenes" initial={{ x: reduceMotion ? 0 : '-100%' }} animate={{ x: 0, pointerEvents: 'auto' }} exit={{ x: reduceMotion ? 0 : '-100%', pointerEvents: 'none' }} transition={{ duration: reduceMotion ? 0 : .28, ease: [0.22, 0.7, 0.2, 1] }}>
-                <RunSceneView selection={selectedScene} cityAccent={homeCity.accent} onSelect={selectRunScene} onClose={closeRunScenes} />
+                <RunSceneView selection={selectedScene} cityAccent={homeCity.accent} onSelect={selectRunScene} onClose={closeRunScenes}
+                  initialFocus={scenePickerFocus}
+                  onShortcut={shortcut => {
+                    closeRunScenes();
+                    setAiWorkout({ query: '', fromCalendar: shortcut === 'calendar', calendar: shortcut === 'calendar' ? { open: true } : undefined });
+                  }} />
               </motion.div>
             )}
           </AnimatePresence>
@@ -2382,7 +2427,7 @@ export default function JourneyApp() {
         {showDeviceConnectedPrompt && <motion.div className="overlay-layer" key="device-connected" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduceMotion ? 0 : 0.18 }}><DeviceConnectedPrompt onDismiss={() => setDeviceConnectionAcknowledged(true)} onViewDevice={() => { setDeviceConnectionAcknowledged(true); setUtilityMode('device'); }} /></motion.div>}
       </AnimatePresence>
       {dailyGoalOpen && <DailyGoalEditor goalKm={dailyExercise.goalKm} onClose={() => setDailyGoalOpen(false)} onSave={value => { if (dailyExercise.setGoalKm(value)) { setDailyGoalOpen(false); setNotice(`今日目标已设为 ${value} 公里`); } }} />}
-      {!isFirstUse && utilityMode !== 'device' && !runningRoute && !runningActivityRoute && !activityRoute && !legacyFeature && !routeSheetCity && !recommendationsOpen && !scenePickerOpen && !sceneRoute && (state.currentPage === 'home' || state.currentPage === 'map') && <BottomNavigation active={activeTab} onChange={selectPrimaryTab} />}
+      {!isFirstUse && utilityMode !== 'device' && !runningRoute && !runningActivityRoute && !activityRoute && !legacyFeature && !routeSheetCity && !recommendationsOpen && !scenePickerOpen && !aiWorkout && !sceneRoute && (state.currentPage === 'home' || state.currentPage === 'map') && <BottomNavigation active={activeTab} onChange={selectPrimaryTab} />}
       <div className={`toast${notice ? ' is-visible' : ''}${notice?.placement ? ` toast--${notice.placement}` : ''}${notice?.placement === 'above-nav' ? ' toast--dark' : ''}`} role="status" aria-live="polite">{notice?.message}</div>
       {coinReceipt && !runningRoute && !runningActivityRoute && <CoinRewardBadge key={coinReceipt.id} {...coinReceipt} fraction={1} variant="receipt" />}
     </div></div>

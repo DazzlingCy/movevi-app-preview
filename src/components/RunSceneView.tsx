@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
-import { Armchair, Check, GalleryHorizontalEnd, House, TrendingUp } from 'lucide-react';
+import { Armchair, CalendarDays, Check, GalleryHorizontalEnd, House, Sparkles, TrendingUp } from 'lucide-react';
 import { CITY_CARD_MODE_LABEL, type RunSceneMode } from '../journey/runScenes';
 import { RUN_SCENE_SIDEBAR_TAGS, type RunSceneChoice } from '../journey/runSceneTags';
 import { runSceneCover } from '../journey/runSceneArtwork';
@@ -15,15 +15,22 @@ interface Props {
   selection: RunSceneMode | null;
   cityAccent: string;
   onSelect: (scene: RunSceneChoice | null) => void;
+  onShortcut: (shortcut: 'ai' | 'calendar') => void;
+  initialFocus: 'title' | 'ai' | 'calendar';
   onClose: () => void;
 }
 
-export default function RunSceneView({ selection, cityAccent, onSelect, onClose }: Props) {
+export default function RunSceneView({ selection, cityAccent, onSelect, onShortcut, initialFocus, onClose }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const aiButton = useRef<HTMLButtonElement>(null);
+  const calendarButton = useRef<HTMLButtonElement>(null);
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
   const swipeDismissed = useRef(false);
   const themeColor = selection ? `hsl(${selection.backdropHue} 50% 36%)` : cityAccent;
-  useLayoutEffect(() => headingRef.current?.focus({ preventScroll: true }), []);
+  useLayoutEffect(() => {
+    const target = { title: headingRef, ai: aiButton, calendar: calendarButton }[initialFocus];
+    target.current?.focus({ preventScroll: true });
+  }, [initialFocus]);
 
   return (
     <div id="run-scene-content" className={styles.page} role="dialog" aria-modal="true" aria-labelledby="run-scene-title"
@@ -73,6 +80,17 @@ export default function RunSceneView({ selection, cityAccent, onSelect, onClose 
             })}
           </section>
         </div>
+        <footer className={styles.shortcuts}>
+          <button ref={aiButton} className={styles.aiMode} type="button"
+            aria-description="匹配运动路线或生成运动计划" onClick={() => onShortcut('ai')}>
+            <Sparkles size={24} strokeWidth={1.7} aria-hidden="true" />AI 运动
+          </button>
+          <button ref={calendarButton} className={styles.calendarMode} type="button"
+            aria-label="运动计划" title="运动计划"
+            aria-description="查看训练安排或用 AI 生成计划" onClick={() => onShortcut('calendar')}>
+            <CalendarDays size={23} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </footer>
       </div>
       <button className={styles.dismissArea} type="button" onClick={onClose} aria-label="收起随时运动" />
     </div>

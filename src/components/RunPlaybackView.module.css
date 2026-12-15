@@ -148,6 +148,7 @@
 }
 
 .metrics dt small { font-size: 10px; }
+.workoutTarget { margin-left: 12px; color: #a1f3d7; white-space: nowrap; }
 
 .metrics dd {
   margin: 2px 0 0;

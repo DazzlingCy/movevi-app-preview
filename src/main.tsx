@@ -5,6 +5,13 @@ import './index.css';
 
 declare const __APP_VERSION__: string;
 
+// Older previews persisted plans. New plans live only in the current page.
+try {
+  localStorage.removeItem('movevi-workout-plan-v1');
+} catch {
+  // Storage may be disabled; the app no longer reads or writes saved plans.
+}
+
 const checkForNewVersion = async () => {
   try {
     const versionUrl = new URL('version.json', document.baseURI);

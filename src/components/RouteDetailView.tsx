@@ -1,9 +1,9 @@
 import StickyHeroNav from './StickyHeroNav';
 import { useId, useRef, useState } from 'react';
-import { Play, ChevronLeft, MessageCircle, MapPin, AlignLeft, X, Lock, UserRound } from 'lucide-react';
+import { Play, ChevronLeft, MessageCircle, MapPin, AlignLeft, X, Lock, UserRound, Timer } from 'lucide-react';
 import { getRouteData } from '../data/cities';
 import { resolveRecommendationCover } from '../lib/localImages';
-import type { RunSpeed } from '../journey/runSpeed';
+import type { RunSpeed, WorkoutTarget } from '../journey/runSpeed';
 import CityImage from './CityImage';
 import RouteRunners from './RouteRunners';
 import RunSpeedPicker from './RunSpeedPicker';
@@ -24,6 +24,7 @@ interface RouteDetailViewProps {
   onBack: () => void;
   chooseSpeed?: boolean;
   smartSpeedDescription?: string;
+  workoutTarget?: WorkoutTarget;
   onStart: (speed?: RunSpeed) => void;
 }
 
@@ -44,7 +45,8 @@ function renderCommentEntry(comment: RouteComment, index: number) {
   );
 }
 
-export default function RouteDetailView({ cityId, routeIndex, image, routeOverride, exampleRoute = false, collectionIntent, unselectedCityName, currentJourney, onContinueJourney, onBack, chooseSpeed = false, smartSpeedDescription, onStart }: RouteDetailViewProps) {
+export default function RouteDetailView({ cityId, routeIndex, image, routeOverride, exampleRoute = false, collectionIntent, unselectedCityName, currentJourney, onContinueJourney, onBack, chooseSpeed = false, smartSpeedDescription, workoutTarget, onStart }: RouteDetailViewProps) {
+  const activity = workoutTarget?.activity === 'walk' ? '步行' : '跑步';
   const routeData = routeOverride ?? getRouteData(cityId, routeIndex);
   const isLocked = routeOverride?.isUnlocked === false && !routeOverride?.isCompleted;
   const gradientId = useId();
@@ -70,9 +72,9 @@ export default function RouteDetailView({ cityId, routeIndex, image, routeOverri
   const routeComments = comments[routeKey] ?? [];
   const landmarks = routeData.spots.split(/\s*[—→]\s*/).filter(Boolean);
   const stats = [
-    { value: routeData.distance, label: '预计里程', unit: 'km' },
-    { value: routeData.duration, label: '预计时长', unit: 'min' },
-    { value: routeData.calories, label: '预计消耗', unit: 'kcal' },
+    { value: routeData.distance, label: workoutTarget ? '全程里程' : '预计里程', unit: 'km' },
+    { value: routeData.duration, label: workoutTarget ? '全程用时' : '预计时长', unit: 'min' },
+    { value: routeData.calories, label: workoutTarget ? '全程消耗' : '预计消耗', unit: 'kcal' },
     { value: routeData.rating, label: '路线评分', unit: exampleRoute ? undefined : '分' },
   ];
 
@@ -88,6 +90,11 @@ export default function RouteDetailView({ cityId, routeIndex, image, routeOverri
           <CityImage src={routeOverride?.coverImage || image} optimizedSrc={resolveRecommendationCover(routeOverride?.coverImage, 'feature')} alt="" fallbackLabel={routeData.title} className={styles.heroImage} loading="eager" fetchPriority="high" />
           <div className={styles.heroShade} />
           <div className={styles.heroContent}>
+            {workoutTarget && (
+              <p className={styles.workoutTarget}>
+                <Timer size={15} aria-hidden="true" />本次{activity} {workoutTarget.minutes} 分钟
+              </p>
+            )}
             <h1>{routeData.title}</h1>
             <RouteRunners count={routeOverride?.runnerCount} avatars={routeOverride?.runnerAvatars} />
           </div>
@@ -153,11 +160,11 @@ export default function RouteDetailView({ cityId, routeIndex, image, routeOverri
           }}
           className={styles.startButton} title={!unselectedCityName && isLocked ? '完成前序路线后解锁' : undefined}>
           {unselectedCityName || isLocked ? <Lock size={18} aria-hidden="true" /> : <Play size={18} fill="currentColor" aria-hidden="true" />}
-          {unselectedCityName ? '未选择城市' : isLocked ? '未解锁 · 暂不能开始' : collectionIntent === 'collect' ? '开始收集' : collectionIntent === 'review' ? '再跑一次' : '开始跑步'}
+          {unselectedCityName ? '未选择城市' : isLocked ? '未解锁 · 暂不能开始' : collectionIntent === 'collect' ? '开始收集' : collectionIntent === 'review' ? '再跑一次' : `开始${activity}`}
         </button>
       </footer>
 
-      {showSpeedPicker && <RunSpeedPicker smartSpeedDescription={smartSpeedDescription} onClose={() => {
+      {showSpeedPicker && <RunSpeedPicker walking={workoutTarget?.activity === 'walk'} smartSpeedDescription={smartSpeedDescription} onClose={() => {
         setShowSpeedPicker(false);
         window.requestAnimationFrame(() => startActionRef.current?.focus({ preventScroll: true }));
       }} onConfirm={speed => {

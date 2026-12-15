@@ -26,6 +26,18 @@
 .heroShade { z-index: -1; background: linear-gradient(180deg, transparent 26%, #0b0d128c 62%, var(--detail-bg) 100%); }
 .back { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; margin: 0; border: 1px solid #ffffff29; border-radius: 50%; color: white; background: #0b0d1299; }
 .heroContent { margin-top: auto; padding: 38px 24px 32px; }
+.workoutTarget {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 10px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #09251eef;
+  color: #a1f3d7;
+  font-size: 13px;
+  font-weight: 650;
+}
 .heroContent h1 { margin: 0 0 14px; max-width: 24ch; font-size: clamp(25px, 6.4vw, 30px); font-weight: 700; line-height: 1.35; letter-spacing: -.025em; overflow-wrap: anywhere; text-wrap: balance; text-shadow: 0 2px 14px #0005; }
 .content { position: relative; margin-top: -4px; padding: 0 20px 28px; }
 .summary { overflow: hidden; border: 1px solid var(--detail-border); border-radius: var(--detail-radius); background: var(--detail-surface); }
