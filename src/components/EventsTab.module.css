@@ -1,3 +1,5 @@
+body:has(.page) { --ios-status-color: #f8e6b8; }
+body:has(.stickyWallet):not(:has(.earningsPage)) { --ios-status-color: #faf0d9; }
 .page, .sheet {
   --benefits-paper: #faf7f2;
   --benefits-ink: #311e19;
@@ -47,7 +49,7 @@
 .walletBottom .exchangeLink:active { color: var(--wallet-ink); }
 .wallet button:focus-visible, .stickyWallet button:focus-visible { outline-color: #865010; }
 .stickyAnchor { position: sticky; top: 0; z-index: 2; height: 0; }
-.stickyWallet { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 48px; padding: 0 14px; border-bottom: 1px solid #e4c58b; background: var(--wallet-surface); }
+.stickyWallet { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: calc(48px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 14px 0; border-bottom: 1px solid #e4c58b; background: var(--wallet-surface); }
 .stickyWallet button { min-height: 44px; padding: 0; background: transparent; color: var(--wallet-ink); }
 .stickyBalances { display: flex; align-items: center; gap: 6px; min-width: 0; font-variant-numeric: tabular-nums; }
 .stickyBalances button { min-width: 0; }

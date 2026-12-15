@@ -1,3 +1,4 @@
+body:has(.page) { --ios-status-color: #fff; }
 .page {
   --paper: #fff;
   --ink: #17221f;
