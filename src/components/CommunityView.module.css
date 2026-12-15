@@ -474,7 +474,12 @@
 .replies article p { margin: 4px 0 0 39px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .replies footer { margin: 0 -5px 0 31px; color: var(--secondary); }
 .replies footer button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; min-width: 44px; padding-inline: 8px; font-size: 13px; }
-.comment { flex: none; padding: 6px var(--gutter) max(8px, env(safe-area-inset-bottom)); border-top: .5px solid var(--line); background: var(--toolbar); }
+.comment {
+  flex: none;
+  padding: 10px var(--gutter) max(20px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+  border-top: .5px solid var(--line);
+  background: var(--toolbar);
+}
 .inputRow, .target { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .target { color: var(--accent); font-size: 13px; padding-bottom: 5px; }
 .target button { display: grid; place-items: center; width: 44px; height: 44px; margin-block: -6px; }

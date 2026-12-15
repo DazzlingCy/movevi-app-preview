@@ -13,7 +13,6 @@
   --terracotta: #ad5545;
   --success: #2e7669;
   --danger: #a9483c;
-  --shadow: 0 24px 70px rgba(20, 36, 40, 0.2);
   --radius-sm: 12px;
   --radius-md: 20px;
   --radius-lg: 30px;
@@ -59,7 +58,6 @@ svg { stroke-width: 1.8; }
   height: 100dvh;
   overflow: hidden;
   background: var(--paper);
-  box-shadow: var(--shadow);
 }
 
 .paper-grain {
@@ -867,7 +865,7 @@ h1, h2, h3, p { margin-top: 0; }
 
 @media (min-width: 540px) {
   .app-stage { padding: 18px; }
-  .phone-shell { height: min(932px, calc(100dvh - 36px)); border: 1px solid rgba(255,255,255,.5); border-radius: 38px; }
+  .phone-shell { height: min(932px, calc(100dvh - 36px)); border: 1px solid rgba(255,255,255,.5); border-radius: 38px; box-shadow: 0 28px 90px rgba(0,0,0,.42); }
   .modal-backdrop { border-radius: 38px; overflow: hidden; }
 }
 
@@ -906,7 +904,6 @@ h1, h2, h3, p { margin-top: 0; }
   --terracotta: #7d86f3;
   --success: #45b982;
   --danger: #e05d55;
-  --shadow: 0 28px 90px rgba(0, 0, 0, .5);
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
@@ -925,7 +922,6 @@ body { background: var(--bg); }
 .phone-shell {
   background: var(--paper);
   border-color: rgba(255,255,255,.1);
-  box-shadow: 0 28px 90px rgba(0,0,0,.42);
 }
 .paper-grain { display: none; }
 .page {
@@ -1206,9 +1202,7 @@ body { background: var(--bg); }
   position: absolute;
   inset: 0;
   z-index: -1;
-  background:
-    linear-gradient(180deg, rgba(4,5,8,.28) 0%, rgba(4,5,8,.16) 32%, rgba(4,5,8,.94) 88%),
-    linear-gradient(105deg, rgba(7,8,12,.32), transparent 58%);
+  background: linear-gradient(180deg, transparent 32%, rgba(4,5,8,.94) 88%);
 }
 .destination-upcoming-card__status {
   position: absolute;
@@ -1469,11 +1463,8 @@ body { background: var(--bg); }
 .destination-carousel:not(.is-browsing) [data-city-id="tokyo"] .destination-card__photo { object-position: 41% center; }
 .destination-carousel:not(.is-browsing) [data-city-id="paris"] .destination-card__photo { object-position: 68% center; }
 .destination-carousel:not(.is-browsing) .destination-card__overlay {
-  background:
-    linear-gradient(to top, #05081085, #040916b8 calc(var(--home-nav-space) + 120px),
-      #0509149e calc(var(--home-nav-space) + 240px), transparent calc(var(--home-nav-space) + 460px)),
-    linear-gradient(180deg, #05091455, transparent 24%),
-    linear-gradient(90deg, #02041226, transparent 65%);
+  background: linear-gradient(to top, #05081085, #040916b8 calc(var(--home-nav-space) + 120px),
+    #0509149e calc(var(--home-nav-space) + 240px), transparent min(82%, calc(var(--home-nav-space) + 460px)));
 }
 .destination-carousel:not(.is-browsing) .destination-card__content {
   position: relative;
@@ -1723,9 +1714,7 @@ body { background: var(--bg); }
   inset: 0;
   z-index: 12;
   pointer-events: none;
-  background:
-    radial-gradient(circle at 50% 44%, transparent 46%, rgba(2,3,6,.14) 67%, rgba(2,3,6,.72) 100%),
-    linear-gradient(180deg, rgba(2,3,6,.2) 0%, transparent 33%, rgba(2,3,6,.68) 100%);
+  background: linear-gradient(180deg, transparent 33%, rgba(2,3,6,.68) 100%);
 }
 .world-globe-panel canvas { transform: translateY(24px) scale(1.03); transform-origin: center center; filter: saturate(.78) brightness(1.12) contrast(.98) drop-shadow(0 0 18px rgba(190,200,220,.1)); }
 .globe-loading { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 10px; color: var(--muted); font-size: 10px; }
@@ -1970,6 +1959,7 @@ body { background: var(--bg); }
 .legacy-profile-card { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: #0f1014; }
 .legacy-profile-card__identity { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 20px 18px 17px; }
 @media (max-width: 539px) {
+  html { overscroll-behavior-y: none; }
   .phone-shell { --home-toolbar-top-padding: max(24px, calc(env(safe-area-inset-top, 0px) + 12px)); }
   .page--home:has(.destination-carousel.is-browsing) { grid-template-rows: auto minmax(0, 1fr); }
   .page--home:has(.destination-carousel.is-browsing) .home-commandbar {
@@ -2236,7 +2226,7 @@ body { background: var(--bg); }
     #07090d;
 }
 .level-record-page::-webkit-scrollbar { display: none; }
-.level-record-nav { position: sticky; z-index: 20; top: 0; min-height: 64px; display: grid; grid-template-columns: 58px 1fr 58px; align-items: center; padding: max(10px, env(safe-area-inset-top)) 18px 8px; background: linear-gradient(180deg, rgba(7,9,13,.95), rgba(7,9,13,.7) 76%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.level-record-nav { position: sticky; z-index: 20; top: 0; min-height: 64px; display: grid; grid-template-columns: 58px 1fr 58px; align-items: center; padding: max(10px, env(safe-area-inset-top)) 18px 8px; background: rgba(7,9,13,.76); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .level-record-nav button { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 13px; background: rgba(255,255,255,.045); color: #f5f6f8; }
 .level-record-nav button:active { transform: scale(.96); }
 .level-record-nav button svg { width: 21px; height: 21px; }
