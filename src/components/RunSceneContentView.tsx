@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { ChevronDown, RefreshCw } from 'lucide-react';
-import { runSceneCover } from '../journey/runSceneArtwork';
+import { runSceneCover, runSceneFilm, type RunSceneArtwork } from '../journey/runSceneArtwork';
 import { getNextRunScenePreviewEntries, RUN_SCENE_SIDEBAR_TAGS } from '../journey/runSceneTags';
 import { getSceneContentRoute, runSceneImage, type RunSceneMode, type SceneContent } from '../journey/runScenes';
 import type { JourneyRoute } from '../journey/types';
@@ -8,6 +8,8 @@ import styles from './DailyRouteRecommendationsView.module.css';
 
 interface Props {
   scene: RunSceneMode;
+  reduceMotion: boolean;
+  scenePickerOpen: boolean;
   showRefreshGuide: boolean;
   homeControls: ReactNode;
   scrollTop: number;
@@ -33,6 +35,39 @@ const drawerSwipeAspect = 1.4;
 const refreshOffset = 48;
 const maxPullOffset = 72;
 
+function SceneFilm({ mode, paused }: { mode: RunSceneArtwork; paused: boolean }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [unavailable, setUnavailable] = useState(false);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const syncPlayback = () => {
+      if (paused || document.hidden) {
+        video.pause();
+      } else {
+        video.muted = true;
+        void video.play().catch(error => {
+          // Pausing during a mode change can interrupt an outstanding play request.
+          if (error.name !== 'AbortError' && video.isConnected) setUnavailable(true);
+        });
+      }
+    };
+    syncPlayback();
+    document.addEventListener('visibilitychange', syncPlayback);
+    return () => {
+      document.removeEventListener('visibilitychange', syncPlayback);
+      video.pause();
+    };
+  }, [paused, unavailable]);
+
+  if (unavailable) return <img src={runSceneCover(mode)} alt="" draggable={false} />;
+  return (
+    <video ref={videoRef} {...runSceneFilm(mode)} muted loop playsInline preload="metadata"
+      disablePictureInPicture onError={() => setUnavailable(true)} />
+  );
+}
+
 function SceneRouteCover({ entry, route, priority = false, previous = false, isNew = false }: SceneRouteCard & { priority?: boolean; previous?: boolean; isNew?: boolean }) {
   const name = route.name.split('·')[0].trim();
   return (
@@ -45,7 +80,7 @@ function SceneRouteCover({ entry, route, priority = false, previous = false, isN
   );
 }
 
-export default function RunSceneContentView({ scene, showRefreshGuide, homeControls, scrollTop, onScrollTopChange, onOpenRunScenes, onRefreshRoutes, onRouteClick }: Props) {
+export default function RunSceneContentView({ scene, reduceMotion, scenePickerOpen, showRefreshGuide, homeControls, scrollTop, onScrollTopChange, onOpenRunScenes, onRefreshRoutes, onRouteClick }: Props) {
   const scrollRegion = useRef<HTMLDivElement>(null);
   const initialScrollTop = useRef(scrollTop);
   const gesture = useRef<{ id: number; x: number; y: number; action: 'refresh' | 'drawer' | null } | null>(null);
@@ -174,8 +209,10 @@ export default function RunSceneContentView({ scene, showRefreshGuide, homeContr
         <div className={styles.sceneLayout}>
           <div className={styles.sceneHero}>
             {artwork && (
-              <div className={styles.scenePhoto} data-mode={artwork.cover}>
-                <img src={runSceneCover(artwork.cover)} alt="" draggable={false} fetchPriority="high" />
+              <div className={styles.scenePhoto} key={artwork.cover} data-mode={artwork.cover} aria-hidden="true">
+                {reduceMotion
+                  ? <img src={runSceneCover(artwork.cover)} alt="" draggable={false} fetchPriority="high" />
+                  : <SceneFilm mode={artwork.cover} paused={scenePickerOpen} />}
               </div>
             )}
             <div className={styles.sceneIntro}>

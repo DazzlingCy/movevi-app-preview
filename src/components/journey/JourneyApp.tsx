@@ -2346,6 +2346,8 @@ export default function JourneyApp() {
               <Fragment key={`${selectedScene.id}:${lastPreviewLead.current ?? ''}`}>
                 <RunSceneContentView
                   scene={selectedScene}
+                  reduceMotion={reduceMotion}
+                  scenePickerOpen={scenePickerOpen}
                   showRefreshGuide={showSceneRefreshGuide}
                   homeControls={<>
                     <div className="home-destination-actions">

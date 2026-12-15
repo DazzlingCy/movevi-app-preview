@@ -366,24 +366,46 @@ export default function CommunityView({ tasks, onComplete, onClaim, onBack, onTo
     } catch { onToast('未能更新已读状态，请重试'); }
   }
 
-  // Keep the reply bar and editor toolbar above mobile keyboards.
-  useEffect(() => {
+  // The keyboard can both pan the visual viewport and scroll the document on iOS.
+  // Inset the contents of the full-height page so the header stays at the visible top.
+  useLayoutEffect(() => {
     const viewport = window.visualViewport;
     const root = page.current;
     if (inFeed || !viewport || !root) return;
-    function resize() {
-      const keyboardOpen = viewport.scale === 1 && window.innerHeight - viewport.height > 100;
-      root.style.height = keyboardOpen ? `${viewport.height}px` : '';
-      root.style.top = keyboardOpen ? `${viewport.offsetTop}px` : '';
-    }
-    resize();
-    viewport.addEventListener('resize', resize);
-    viewport.addEventListener('scroll', resize);
+    let frame = 0;
+    let layoutWidth = 0;
+    const sync = () => {
+      frame = 0;
+      const bounds = root.getBoundingClientRect();
+      // Some webviews shrink the layout viewport itself. Keep the post photo
+      // at its reading size while typing, but allow rotation to reflow it.
+      if (layoutWidth !== window.innerWidth || !root.querySelector('textarea:focus')) {
+        layoutWidth = window.innerWidth;
+        root.style.setProperty('--story-viewport-height', `${window.innerHeight}px`);
+      }
+      const zoomed = Math.abs(viewport.scale - 1) > .01;
+      const top = zoomed ? 0 : Math.max(0, viewport.offsetTop - bounds.top);
+      const bottom = zoomed ? 0 : Math.max(0, bounds.bottom - viewport.offsetTop - viewport.height);
+      root.style.paddingTop = top > .5 ? `${top}px` : '';
+      root.style.paddingBottom = bottom > .5 ? `${bottom}px` : '';
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(sync);
+    };
+    sync();
+    viewport.addEventListener('resize', schedule);
+    viewport.addEventListener('scroll', schedule);
+    window.addEventListener('resize', schedule);
+    window.addEventListener('scroll', schedule);
     return () => {
-      viewport.removeEventListener('resize', resize);
-      viewport.removeEventListener('scroll', resize);
-      root.style.height = '';
-      root.style.top = '';
+      cancelAnimationFrame(frame);
+      viewport.removeEventListener('resize', schedule);
+      viewport.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('scroll', schedule);
+      root.style.paddingTop = '';
+      root.style.paddingBottom = '';
+      root.style.removeProperty('--story-viewport-height');
     };
   }, [inFeed]);
 

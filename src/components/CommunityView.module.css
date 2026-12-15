@@ -1,4 +1,6 @@
 body:has(.page) { --ios-status-color: #fff; }
+/* Only the post's content should scroll when WebKit reveals the focused field. */
+:global(.phone-shell):has(.detail) { overflow: clip; }
 .page {
   --paper: #fff;
   --ink: #17221f;
@@ -446,7 +448,11 @@ body:has(.page) { --ios-status-color: #fff; }
 }
 .follow[aria-pressed="true"] span { background: var(--fill); color: var(--secondary); }
 .story .title { margin: 0; font-size: 20px; }
-.story .photo { width: 90%; aspect-ratio: 3 / 4; max-height: 56dvh; }
+.story .photo {
+  width: 90%;
+  aspect-ratio: 3 / 4;
+  max-height: calc(var(--story-viewport-height, 100dvh) * .56);
+}
 .story .photo[data-upload="true"] { align-self: flex-start; width: auto; max-width: 100%; aspect-ratio: auto; }
 .story .text { order: 1; font-size: 17px; line-height: 1.65; }
 .interactionBar {
