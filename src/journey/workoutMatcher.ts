@@ -52,28 +52,33 @@ function features(text: string) {
   return terms;
 }
 
-const routes = RUN_SCENE_ROUTE_POOL.flatMap(entry => {
-  const route = getSceneContentRoute(entry);
-  if (!route) return [];
-  const city = getJourneyCity(route.cityId);
-  const scene = RUN_SCENES.find(item => item.entries.includes(entry));
-  const region = city ? [city.name, city.englishName.toLowerCase().replace(/\s/g, ''), city.countryName]
-    : previewPlaces[entry.title] ?? [];
-  const places = [entry.title, ...region, ...route.landmarks];
-  const title = [scene?.label, route.name].join(' ');
-  const detail = [title, ...route.landmarks, route.description].join(' ');
-  return [{ entry, route, title, detail, places, terms: features([detail, ...places].join(' ')) }];
-});
+function buildWorkoutIndex() {
+  const routes = RUN_SCENE_ROUTE_POOL.flatMap(entry => {
+    const route = getSceneContentRoute(entry);
+    if (!route) return [];
+    const city = getJourneyCity(route.cityId);
+    const scene = RUN_SCENES.find(item => item.entries.includes(entry));
+    const region = city ? [city.name, city.englishName.toLowerCase().replace(/\s/g, ''), city.countryName]
+      : previewPlaces[entry.title] ?? [];
+    const places = [entry.title, ...region, ...route.landmarks];
+    const title = [scene?.label, route.name].join(' ');
+    const detail = [title, ...route.landmarks, route.description].join(' ');
+    return [{ entry, route, title, detail, places, terms: features([detail, ...places].join(' ')) }];
+  });
 
-// Binary TF-IDF nearest neighbours. Common template text contributes little.
-const frequency = new Map<string, number>();
-for (const { terms } of routes) {
-  for (const term of terms) frequency.set(term, (frequency.get(term) ?? 0) + 1);
+  // Binary TF-IDF nearest neighbours. Common template text contributes little.
+  const frequency = new Map<string, number>();
+  for (const { terms } of routes) {
+    for (const term of terms) frequency.set(term, (frequency.get(term) ?? 0) + 1);
+  }
+  function weight(term: string) {
+    return Math.log((routes.length + 1) / (1 + (frequency.get(term) ?? 0))) ** 2;
+  }
+  const index = routes.map(item => ({ ...item, norm: Math.sqrt([...item.terms].reduce((n, term) => n + weight(term), 0)) }));
+  return { frequency, weight, index };
 }
-function weight(term: string) {
-  return Math.log((routes.length + 1) / (1 + (frequency.get(term) ?? 0))) ** 2;
-}
-const index = routes.map(item => ({ ...item, norm: Math.sqrt([...item.terms].reduce((n, term) => n + weight(term), 0)) }));
+
+let workoutIndex: ReturnType<typeof buildWorkoutIndex> | undefined;
 
 export const amount = String.raw`(?:\d+(?:\.\d+)?|[零〇一二两三四五六七八九十百]+)`;
 // Keep short units distinct from words such as Kyoto, hiking and 十分喜欢.
@@ -137,6 +142,7 @@ export function matchWorkout(input: string, limit = 6): WorkoutMatch {
   const wanted = themes.filter(theme => theme.test(positive));
   const landscapes = wanted.filter(theme => scenery.includes(theme));
   const unwanted = themes.filter(theme => theme.test(excluded));
+  const { frequency, weight, index } = workoutIndex ??= buildWorkoutIndex();
   const query = [...features(positive)].filter(term => frequency.has(term));
   const easy = /轻松|放松|散步|慢走|漫步|快走|舒缓|低强度|新手|热身|有点累/.test(positive) || mode?.cover === 'desk-break';
   const hard = /高强度|耐力|挑战|长跑|进阶|冲刺/.test(positive);

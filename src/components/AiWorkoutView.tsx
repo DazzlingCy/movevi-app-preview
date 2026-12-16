@@ -25,11 +25,23 @@ const recommendations = [
   ['下班后去哪儿能边跑边看夜景？', '想在巴黎跑步', '坐久了，想散步 20 分钟'],
   ['沿着悉尼海岸慢跑', '推荐一条适合爬坡训练的路线', '想在公园绿道跑 5.4 公里'],
   ['去新加坡看看城市夜景', '去看看金字塔', '周末在家跑步，想看看河边的风景'],
-].map(group => group.flatMap(request => {
-  const { entries: [entry], modeId } = matchWorkout(request, 1);
-  const route = entry && getSceneContentRoute(entry);
-  return route ? [{ entry, route, modeId }] : [];
-}));
+];
+
+// Match each group once, on first display.
+const recommendationCache = new Map<number, RouteCard[]>();
+function getRecommendations(batch: number) {
+  const index = batch % recommendations.length;
+  const cached = recommendationCache.get(index);
+  if (cached) return cached;
+  const cards = recommendations[index].flatMap(request => {
+    const { entries: [entry], modeId } = matchWorkout(request, 1);
+    const route = entry && getSceneContentRoute(entry);
+    return route ? [{ entry, route, modeId }] : [];
+  });
+  recommendationCache.set(index, cards);
+  return cards;
+}
+
 const planExamples = [
   [
     [MoonStar, '下班后慢跑', '晚上 7 点到家，每周跑三次，每次 20 分钟'],
@@ -52,7 +64,6 @@ const routeShortcuts = [
 
 export interface AiWorkoutSession {
   query: string;
-  fromCalendar?: boolean;
   trainingDate?: string;
   mode?: 'plan' | 'route';
   drafts?: { plan: string; route: string };
@@ -196,7 +207,7 @@ export default function AiWorkoutView({ session, saved, reduceMotion, onSavedCha
         const match = matchWorkout(request);
         setResult({ ...match, request });
         if (match.entries.length <= 3) {
-          setBatch(index => recommendations[index % recommendations.length].some(card =>
+          setBatch(index => getRecommendations(index).some(card =>
             match.entries.some(entry => entry.image === card.entry.image))
             ? (index + 1) % recommendations.length : index);
         }
@@ -372,11 +383,10 @@ export default function AiWorkoutView({ session, saved, reduceMotion, onSavedCha
     setCalendar({ ...calendar, open: true });
   }
 
-  const closeCalendar = session.fromCalendar ? onBack : () => setCalendar(undefined);
-  const calendarBackLabel = session.fromCalendar ? '返回随时运动' : '返回 AI 运动';
+  const closeCalendar = () => setCalendar(undefined);
   const activePlan = calendar?.open ? saved : plan;
   if (calendar?.open && !saved) return (
-    <EmptyWorkoutPlan notice={notice} backLabel={calendarBackLabel} onBack={closeCalendar}
+    <EmptyWorkoutPlan notice={notice} backLabel="返回 AI 运动" onBack={closeCalendar}
       onCreate={() => {
         setCalendar({ open: false });
         changeMode('plan');
@@ -386,7 +396,7 @@ export default function AiWorkoutView({ session, saved, reduceMotion, onSavedCha
   if (activePlan) return (
     <WorkoutPlanView plan={activePlan} saved={saved}
       initialPosition={calendar?.open ? calendar.position : session.plan === activePlan ? session.planPosition : undefined}
-      backLabel={calendar?.open ? calendarBackLabel : '返回 AI 运动'}
+      backLabel="返回 AI 运动"
       onSavedChange={(value, position) => {
         onSavedChange(value);
         setNotice(value ? '' : '已移除计划');
@@ -412,7 +422,7 @@ export default function AiWorkoutView({ session, saved, reduceMotion, onSavedCha
   const submitLabel = planning ? '生成运动计划' : matched ? '重新匹配' : '匹配运动路线';
   const greeting = planning ? '想怎么安排运动？' : '今天想怎么运动？';
   const optionsTitle = result ? '试试其他路线' : planning ? '计划示例' : '灵感推荐';
-  const backLabel = activeRequest ? '返回 AI 运动' : calendar ? '返回运动计划' : '返回随时运动';
+  const backLabel = activeRequest ? '返回 AI 运动' : calendar ? '返回运动计划' : '返回首页';
   return (
     <main ref={page} id="main-content" className={styles.page}
       aria-labelledby="ai-workout-title" data-answered={!!question || undefined} data-reduced={reduceMotion || undefined}
@@ -483,7 +493,7 @@ export default function AiWorkoutView({ session, saved, reduceMotion, onSavedCha
                   ))}
                 </div>
               ) : (
-                <RouteGrid cards={recommendations[batch % recommendations.length]} gridRef={suggestions} label={optionsTitle}
+                <RouteGrid cards={getRecommendations(batch)} gridRef={suggestions} label={optionsTitle}
                   onSelect={(card, index) => openRoute(card, index, 'recommendations')} />
               )}
             </section>

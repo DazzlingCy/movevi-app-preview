@@ -3,7 +3,7 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useR
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, CircleHelp, ClipboardList,
-  Clock3, Compass, Flame, Footprints, GalleryHorizontalEnd, Globe2, Headphones, HeadphonesIcon, LockKeyhole, Mail, Map, MapPin,
+  Clock3, Compass, Flame, Footprints, Gift, Globe2, Headphones, LockKeyhole, Mail, Map, MapPin,
   Medal, MessageCircleMore, MessageSquare, MonitorSmartphone, Navigation, Pause, Play, RotateCcw, Route,
   Settings, SlidersHorizontal, Sparkles, SquarePen, Target, UserRound, UsersRound, Wallet, Wifi, WifiOff, X
 } from 'lucide-react';
@@ -49,7 +49,7 @@ import { useCoinRewards } from '../../journey/useCoinRewards';
 import { getDailyRouteRecommendations, type DailyRouteRecommendation } from '../../journey/routeRecommendations';
 import DailyRouteRecommendationsView from '../DailyRouteRecommendationsView';
 import RunSceneView from '../RunSceneView';
-import type { AiWorkoutSession } from '../AiWorkoutView';
+import AiWorkoutView, { type AiWorkoutSession } from '../AiWorkoutView';
 import type { WorkoutPlan } from '../../journey/workoutPlan';
 import { finishWorkoutDay } from '../../journey/workoutCalendar';
 import { CITY_CARD_MODE_LABEL, getSceneContentRoute, runSceneImage, type RunSceneMode, type SceneContent } from '../../journey/runScenes';
@@ -65,7 +65,6 @@ import WeekendMedleyView from '../WeekendMedleyView';
 import Modal from './Modal';
 
 const JourneyGlobe = lazy(() => import('./JourneyGlobe'));
-const AiWorkoutView = lazy(() => import('../AiWorkoutView'));
 
 const JOURNEY_CITY_SEQUENCE: JourneyCity[] = JOURNEY_SEQUENCE
   .map(cityId => getJourneyCity(cityId))
@@ -224,25 +223,30 @@ function ProgressSegments({ completed, showRunner = false }: { completed: number
   );
 }
 
-interface HomePageProps {
-  state: JourneyState;
+interface HomeControlsProps {
   newCityIds: readonly string[];
+  deviceConnected: boolean;
+  onRunScenes: () => void;
+  onAiWorkout: () => void;
+  aiButtonRef: (button: HTMLButtonElement | null) => void;
+  onDevice: () => void;
+  onLegacyFeature: (feature: LegacyFeature) => void;
+}
+
+interface HomePageProps extends HomeControlsProps {
+  state: JourneyState;
   recommendations: DailyRouteRecommendation[];
   todayExercise: RunResult;
   dailyGoalKm: number;
   allowGoalAnimation: boolean;
   onEditDailyGoal: () => void;
   city: JourneyCity;
-  deviceConnected: boolean;
   onRoutes: (cityId: string) => void;
   onRecommendations: () => void;
-  onRunScenes: () => void;
   onBrowseCity: (cityId: string) => void;
   onSelectNextCity: (cityId: string) => void;
   focusNextStation: boolean;
   onNextStationFocused: () => void;
-  onDevice: () => void;
-  onLegacyFeature: (feature: LegacyFeature) => void;
   onCarouselEnd: () => void;
 }
 
@@ -273,58 +277,50 @@ type ActivityRouteTarget = {
   scene?: SceneContent;
 };
 
-function HomeRunModeButton({ modeName, onClick }: { modeName?: string; onClick: () => void }) {
-  const label = modeName ?? '随时运动';
-  const characters = Array.from(label.replace(/\s/g, ''));
-  const scrolls = characters.length > 4;
-  return (
-    <button className="home-run-mode-entry" type="button" data-mode-selected={modeName ? true : undefined} aria-label={modeName ? `随时运动：${modeName}，切换模式` : '随时运动'} aria-haspopup="dialog" title={modeName ? `切换运动模式（${modeName}）` : '随时运动'} onClick={onClick}>
-      <SlidersHorizontal aria-hidden="true" />
-      <span className="home-run-mode-label" data-scroll={scrolls || undefined} aria-hidden="true">
-        {scrolls ? (
-          <span className="home-run-mode-label__track">
-            {characters.map((character, index) => <span key={index}>{character}</span>)}
-          </span>
-        ) : label}
-      </span>
-    </button>
-  );
-}
-
-function HomeCityListButton({ hasNewCity, label = CITY_CARD_MODE_LABEL, controls, onPointerDown, onClick }: {
-  hasNewCity: boolean;
-  label?: string;
-  controls?: string;
-  onPointerDown?: (event: PointerEvent<HTMLButtonElement>) => void;
-  onClick: () => void;
+function HomeToolbar({ newCityIds, deviceConnected, onRunScenes, onAiWorkout, aiButtonRef, onDevice, onLegacyFeature,
+  sceneName, onWorld, onWorldPointerDown }: HomeControlsProps & {
+  sceneName?: string;
+  onWorld: () => void;
+  onWorldPointerDown?: (event: PointerEvent<HTMLButtonElement>) => void;
 }) {
+  const hasNewCity = newCityIds.length > 0;
   return (
-    <button className="home-city-list-entry" type="button" aria-label={label} aria-description={hasNewCity ? '有新开放的城市' : undefined} aria-controls={controls} onPointerDown={onPointerDown} onClick={onClick}>
-      <GalleryHorizontalEnd aria-hidden="true" /><span>{CITY_CARD_MODE_LABEL}</span>
-      {hasNewCity && <span className="city-new-badge home-city-list-entry__new" aria-hidden="true">NEW</span>}
-    </button>
-  );
-}
-
-function HomeQuickActions({ deviceConnected, onDevice, onLegacyFeature }: Pick<HomePageProps, 'deviceConnected' | 'onDevice' | 'onLegacyFeature'>) {
-  return (
-    <nav className="home-quick-actions" aria-label="首页快捷入口">
-      <button className="home-quick-action home-quick-action--support" type="button" onClick={() => onLegacyFeature('onlineSupport')} aria-label="打开在线客服" title="在线客服">
-        <HeadphonesIcon />
-      </button>
-      <button className="home-reward-chip" type="button" onClick={() => onLegacyFeature('firstCityRewards')} aria-label="打开新手任务">
-        <Flame /><span>奖励</span>
-      </button>
-      <button
-        className={`home-quick-action home-quick-action--device ${deviceConnected ? 'is-online' : 'is-offline'}`}
-        type="button"
-        onClick={onDevice}
-        aria-label="我的设备"
-        title="我的设备"
-      >
-        <TreadmillIcon connected={deviceConnected} />
-      </button>
-    </nav>
+    <header className="home-commandbar">
+      <div className="home-commandbar-title">
+        {!sceneName && <h1>今天跑哪里？</h1>}
+        <nav className="home-destination-actions" aria-label="运动方式">
+          <button type="button" className="home-run-mode-entry" aria-haspopup="dialog"
+            aria-current={sceneName ? 'page' : undefined}
+            aria-label={sceneName ? `随时运动：${sceneName}，切换模式` : '随时运动'} onClick={onRunScenes}>
+            <SlidersHorizontal aria-hidden="true" /><span>{sceneName ?? '随时运动'}</span>
+          </button>
+          <button type="button" className="home-city-list-entry" aria-current={!sceneName ? 'page' : undefined}
+            aria-controls={sceneName ? undefined : 'home-city-carousel'}
+            aria-description={hasNewCity ? '有新开放的城市' : undefined}
+            onPointerDown={onWorldPointerDown} onClick={onWorld}>
+            <span>{CITY_CARD_MODE_LABEL}</span>
+            {hasNewCity && <i className="home-city-list-entry__new" aria-hidden="true" />}
+          </button>
+          <button type="button" className="home-ai-entry" ref={aiButtonRef}
+            aria-description="匹配运动路线或生成运动计划" onClick={onAiWorkout}>
+            <Sparkles aria-hidden="true" /><span>AI 运动</span>
+          </button>
+        </nav>
+      </div>
+      <nav className="home-quick-actions" aria-label="首页快捷入口">
+        <button type="button" onClick={() => onLegacyFeature('onlineSupport')} aria-label="打开在线客服" title="在线客服">
+          <Headphones aria-hidden="true" />
+        </button>
+        <button type="button" className="home-reward-chip" onClick={() => onLegacyFeature('firstCityRewards')} aria-label="打开新手任务" title="奖励">
+          <Gift aria-hidden="true" />
+        </button>
+        <button type="button" className="home-quick-action--device" onClick={onDevice}
+          data-online={deviceConnected || undefined} aria-label="我的设备" title="我的设备"
+          aria-description={deviceConnected ? '已连接' : '未连接'}>
+          <TreadmillIcon connected={deviceConnected} />
+        </button>
+      </nav>
+    </header>
   );
 }
 
@@ -355,7 +351,8 @@ function HomeCityCover({ city, priority, className = 'destination-card__photo' }
   );
 }
 
-function HomePage({ state, newCityIds, recommendations, todayExercise, dailyGoalKm, allowGoalAnimation, onEditDailyGoal, city, deviceConnected, onRoutes, onRecommendations, onRunScenes, onBrowseCity, onSelectNextCity, focusNextStation, onNextStationFocused, onDevice, onLegacyFeature, onCarouselEnd }: HomePageProps) {
+function HomePage({ state, recommendations, todayExercise, dailyGoalKm, allowGoalAnimation, onEditDailyGoal, city, onRoutes, onRecommendations, onBrowseCity, onSelectNextCity, focusNextStation, onNextStationFocused, onCarouselEnd, ...controls }: HomePageProps) {
+  const { newCityIds, onRunScenes, onLegacyFeature } = controls;
   const carouselRef = useRef<HTMLDivElement>(null);
   const [nearbyCoverIds, setNearbyCoverIds] = useState(() => new Set<string>());
   const hasAlignedCarouselRef = useRef(false);
@@ -754,19 +751,10 @@ function HomePage({ state, newCityIds, recommendations, todayExercise, dailyGoal
 
   return (
     <main className="page page--home" id="main-content">
-      <header className="home-commandbar">
-        <div className="home-commandbar-title">
-          <h1>今天跑哪里？</h1>
-          <div className="home-destination-actions">
-            <HomeRunModeButton onClick={onRunScenes} />
-            <HomeCityListButton hasNewCity={newCityIds.length > 0} controls="home-city-carousel" onPointerDown={handleCtaPointerDown} onClick={() => {
-              scheduleNearestCitySelection();
-              carouselRef.current?.focus({ preventScroll: true });
-            }} />
-          </div>
-        </div>
-        <HomeQuickActions deviceConnected={deviceConnected} onDevice={onDevice} onLegacyFeature={onLegacyFeature} />
-      </header>
+      <HomeToolbar {...controls} onWorldPointerDown={handleCtaPointerDown} onWorld={() => {
+        scheduleNearestCitySelection();
+        carouselRef.current?.focus({ preventScroll: true });
+      }} />
       <section className="home-city-swipe-zone" aria-label="城市与旅程进度" onPointerDown={handleSwipeStart} onPointerUp={handleSwipeEnd} onPointerCancel={() => { swipeStartRef.current = null; }}>
         <div
           id="home-city-carousel"
@@ -1704,8 +1692,14 @@ export default function JourneyApp() {
   const [cityListOpen, setCityListOpen] = useState(false);
   const [routeCityId, setRouteCityId] = useState<string | null>(null);
   const [routeSuggestionSource, setRouteSuggestionSource] = useState<'daily' | null>(null);
-  const [scenePickerFocus, setScenePickerFocus] = useState<'title' | 'ai' | 'calendar' | null>(null);
-  const scenePickerOpen = scenePickerFocus !== null;
+  const [scenePickerOpen, setScenePickerOpen] = useState(false);
+  const restoreAiFocus = useRef(false);
+  const aiButtonRef = useCallback((button: HTMLButtonElement | null) => {
+    if (button && restoreAiFocus.current) {
+      restoreAiFocus.current = false;
+      button.focus({ preventScroll: true });
+    }
+  }, []);
   const [aiWorkout, setAiWorkout] = useState<AiWorkoutSession | null>(null);
   const [savedWorkoutPlan, setSavedWorkoutPlan] = useState<WorkoutPlan>();
   const [selectedScene, setSelectedScene] = useState<RunSceneMode | null>(null);
@@ -1855,8 +1849,8 @@ export default function JourneyApp() {
     setRouteCityId(cityId);
     setSelectedRouteId(routeId);
   };
-  const openRunScenes = () => setScenePickerFocus('title');
-  const closeRunScenes = () => setScenePickerFocus(null);
+  const openRunScenes = () => setScenePickerOpen(true);
+  const closeRunScenes = () => setScenePickerOpen(false);
   const selectRunScene = (choice: RunSceneChoice | null) => {
     let scene: RunSceneMode | null = null;
     if (choice) {
@@ -2223,6 +2217,13 @@ export default function JourneyApp() {
   const lastRunCity = state.lastRun ? getJourneyCity(state.lastRun.cityId) : undefined;
   const lastRunRoute = state.lastRun ? getJourneyRoute(state.lastRun.cityId, state.lastRun.routeId) : undefined;
   const pendingCity = state.pendingNextCityId ? getJourneyCity(state.pendingNextCityId) : undefined;
+  const homeControls: HomeControlsProps = {
+    newCityIds, deviceConnected, aiButtonRef,
+    onRunScenes: openRunScenes,
+    onAiWorkout: () => setAiWorkout({ query: '' }),
+    onDevice: () => setUtilityMode('device'),
+    onLegacyFeature: openLegacyFeature,
+  };
   const showDeviceConnectedPrompt = startupConnectionSucceeded && deviceConnected && !deviceConnectionAcknowledged
     && !isFirstUse && activeTab === 'home' && state.currentPage === 'home'
     && !routeSheetCity && !recommendationsOpen && !scenePickerOpen && !aiWorkout && !sceneRoute && !runningRoute && !activityRoute && !runningActivityRoute
@@ -2352,15 +2353,17 @@ export default function JourneyApp() {
           </motion.div>
         )
         : aiWorkout ? (
-          <motion.div className="screen-layer" key="ai-workout" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <Suspense fallback={<div role="status">正在加载运动路线…</div>}>
-              <AiWorkoutView session={aiWorkout} saved={savedWorkoutPlan} onSavedChange={setSavedWorkoutPlan} reduceMotion={reduceMotion}
-                onBack={() => { setAiWorkout(null); setScenePickerFocus(aiWorkout.fromCalendar ? 'calendar' : 'ai'); }}
-                onRouteClick={(entry, route, session) => {
-                  setAiWorkout({ ...session, fromCalendar: aiWorkout.fromCalendar });
-                  setSceneRoute({ entry, route });
-                }} />
-            </Suspense>
+          // Keep the home layer mounted so AnimatePresence never fades to the dark shell on entry.
+          <motion.div className="screen-layer" key="home" initial={false} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+            <AiWorkoutView session={aiWorkout} saved={savedWorkoutPlan} onSavedChange={setSavedWorkoutPlan} reduceMotion={reduceMotion}
+              onBack={() => {
+                restoreAiFocus.current = true;
+                setAiWorkout(null);
+              }}
+              onRouteClick={(entry, route, session) => {
+                setAiWorkout(session);
+                setSceneRoute({ entry, route });
+              }} />
           </motion.div>
         )
         : routeSheetCity && selectedRouteData ? <motion.div className="screen-layer" key="legacy-route-detail" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><RouteDetailView cityId={routeSheetCity.id} routeIndex={selectedRouteData.order} image={cityImageFor(routeSheetCity)} routeOverride={toLegacyRouteItem(selectedRouteData, state, recommendationsOpen)} currentJourney={{ name:currentCity.name, image:cityImageFor(currentCity), completed:currentCityCompletedRoutes, total:currentCity.routes.length }} onContinueJourney={continueCurrentJourney} unselectedCityName={!recommendationsOpen && !['current', 'completed'].includes(getCityStatus(state, routeSheetCity.id)) ? routeSheetCity.name : undefined} onBack={closeRouteDetail} onStart={startSelectedRoute} /></motion.div>
@@ -2389,13 +2392,7 @@ export default function JourneyApp() {
                   reduceMotion={reduceMotion}
                   scenePickerOpen={scenePickerOpen}
                   showRefreshGuide={showSceneRefreshGuide}
-                  homeControls={<>
-                    <div className="home-destination-actions">
-                      <HomeRunModeButton modeName={selectedScene.label} onClick={openRunScenes} />
-                      <HomeCityListButton hasNewCity={newCityIds.length > 0} label={`${CITY_CARD_MODE_LABEL}，切回城市卡片模式`} onClick={() => selectRunScene(null)} />
-                    </div>
-                    <HomeQuickActions deviceConnected={deviceConnected} onDevice={() => setUtilityMode('device')} onLegacyFeature={openLegacyFeature} />
-                  </>}
+                  homeControls={<HomeToolbar {...homeControls} sceneName={selectedScene.label} onWorld={() => selectRunScene(null)} />}
                   scrollTop={sceneScrollTop.current}
                   onScrollTopChange={position => { sceneScrollTop.current = position; }}
                   onOpenRunScenes={openRunScenes}
@@ -2404,18 +2401,13 @@ export default function JourneyApp() {
                 />
               </Fragment>
             ) : (
-                <HomePage state={state} newCityIds={newCityIds} recommendations={recommendations} todayExercise={dailyExercise.totals} dailyGoalKm={dailyExercise.goalKm} allowGoalAnimation={!showDeviceConnectedPrompt && !reduceMotion} onEditDailyGoal={() => { setNotice(''); setDailyGoalOpen(true); }} city={homeCity} deviceConnected={deviceConnected} onRoutes={openCity} onRecommendations={openRecommendations} onRunScenes={openRunScenes} onBrowseCity={setHomeCityId} onSelectNextCity={(cityId) => { setSelectedCandidateId(cityId); dispatch({ type: 'SELECT_NEXT_CITY', cityId }); }} focusNextStation={focusNextStation} onNextStationFocused={clearNextStationFocus} onDevice={() => setUtilityMode('device')} onLegacyFeature={openLegacyFeature} onCarouselEnd={() => setNotice('更多城市敬请期待', 'centered')} />
+                <HomePage {...homeControls} state={state} recommendations={recommendations} todayExercise={dailyExercise.totals} dailyGoalKm={dailyExercise.goalKm} allowGoalAnimation={!showDeviceConnectedPrompt && !reduceMotion} onEditDailyGoal={() => { setNotice(''); setDailyGoalOpen(true); }} city={homeCity} onRoutes={openCity} onRecommendations={openRecommendations} onBrowseCity={setHomeCityId} onSelectNextCity={(cityId) => { setSelectedCandidateId(cityId); dispatch({ type: 'SELECT_NEXT_CITY', cityId }); }} focusNextStation={focusNextStation} onNextStationFocused={clearNextStationFocus} onCarouselEnd={() => setNotice('更多城市敬请期待', 'centered')} />
             )}
           </div>
           <AnimatePresence>
             {scenePickerOpen && (
               <motion.div className="screen-layer run-scene-layer" key="run-scenes" initial={{ x: reduceMotion ? 0 : '-100%' }} animate={{ x: 0, pointerEvents: 'auto' }} exit={{ x: reduceMotion ? 0 : '-100%', pointerEvents: 'none' }} transition={{ duration: reduceMotion ? 0 : .28, ease: [0.22, 0.7, 0.2, 1] }}>
-                <RunSceneView selection={selectedScene} cityAccent={homeCity.accent} onSelect={selectRunScene} onClose={closeRunScenes}
-                  initialFocus={scenePickerFocus}
-                  onShortcut={shortcut => {
-                    closeRunScenes();
-                    setAiWorkout({ query: '', fromCalendar: shortcut === 'calendar', calendar: shortcut === 'calendar' ? { open: true } : undefined });
-                  }} />
+                <RunSceneView selection={selectedScene} cityAccent={homeCity.accent} onSelect={selectRunScene} onClose={closeRunScenes} />
               </motion.div>
             )}
           </AnimatePresence>

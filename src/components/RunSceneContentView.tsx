@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
-import { ChevronDown, RefreshCw } from 'lucide-react';
+import { ChevronDown, RefreshCw, Route } from 'lucide-react';
 import { runSceneCover, runSceneFilm, type RunSceneArtwork } from '../journey/runSceneArtwork';
 import { getNextRunScenePreviewEntries, RUN_SCENE_SIDEBAR_TAGS } from '../journey/runSceneTags';
 import { getSceneContentRoute, runSceneImage, type RunSceneMode, type SceneContent } from '../journey/runScenes';
@@ -35,9 +35,11 @@ const drawerSwipeAspect = 1.4;
 const refreshOffset = 48;
 const maxPullOffset = 72;
 
-function SceneFilm({ mode, paused }: { mode: RunSceneArtwork; paused: boolean }) {
+function SceneFilm({ mode, paused, reduceMotion }: { mode: RunSceneArtwork; paused: boolean; reduceMotion: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [unavailable, setUnavailable] = useState(false);
+  const showStill = reduceMotion || unavailable;
+  const film = runSceneFilm(mode);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -59,39 +61,64 @@ function SceneFilm({ mode, paused }: { mode: RunSceneArtwork; paused: boolean })
       document.removeEventListener('visibilitychange', syncPlayback);
       video.pause();
     };
-  }, [paused, unavailable]);
+  }, [paused, showStill]);
 
-  if (unavailable) return <img src={runSceneCover(mode)} alt="" draggable={false} />;
   return (
-    <video ref={videoRef} {...runSceneFilm(mode)} muted loop playsInline preload="metadata"
-      disablePictureInPicture onError={() => setUnavailable(true)} />
+    <div className={styles.scenePhoto} data-mode={mode} aria-hidden="true">
+      {showStill
+        ? <img src={film.poster} alt="" draggable={false} fetchPriority="high" onError={event => {
+            const image = event.currentTarget;
+            if (image.getAttribute('src') === film.poster) image.src = runSceneCover(mode);
+          }} />
+        : <video ref={videoRef} {...film} muted loop playsInline preload="metadata"
+            disablePictureInPicture onError={() => setUnavailable(true)} />}
+    </div>
   );
 }
 
-export function SceneRouteButton({ entry, route, priority, previous, isNew, onClick }: SceneRouteCard & {
+export function SceneRouteButton({ entry, route, priority, previous, isNew, showMetrics, onClick }: SceneRouteCard & {
   priority: boolean;
   previous?: SceneRouteCard;
   isNew?: boolean;
+  showMetrics?: boolean;
   onClick: () => void;
 }) {
+  const name = route.name.replace(/\s*·\s*/g, ' ');
   return (
-    <button className={styles.sceneCard} type="button" aria-label={route.name.replace(/\s*·\s*/g, ' ')}
+    <button className={styles.sceneCard} type="button" aria-label={showMetrics ? `${name}，${route.distanceKm} 公里，${route.durationMinutes} 分钟` : name}
       aria-description={isNew ? '本次刷新换入的路线' : undefined} onClick={onClick}>
       <span className={styles.sceneCardFaces}>
-        {previous && <SceneRouteCover {...previous} previous />}
-        <SceneRouteCover entry={entry} route={route} priority={priority} isNew={isNew} />
+        {previous && <SceneRouteCover {...previous} previous showMetrics={showMetrics} />}
+        <SceneRouteCover entry={entry} route={route} priority={priority} isNew={isNew} showMetrics={showMetrics} />
       </span>
     </button>
   );
 }
 
-function SceneRouteCover({ entry, route, priority = false, previous = false, isNew = false }: SceneRouteCard & { priority?: boolean; previous?: boolean; isNew?: boolean }) {
+function SceneRouteCover({ entry, route, priority = false, previous = false, isNew = false, showMetrics }: SceneRouteCard & {
+  priority?: boolean; previous?: boolean; isNew?: boolean; showMetrics?: boolean;
+}) {
   const name = route.name.split('·')[0].trim();
+  const src = runSceneImage(entry, 'card');
+  const [failedSrc, setFailedSrc] = useState<string>();
+  useEffect(() => {
+    if (!failedSrc) return;
+    const retry = () => setFailedSrc(undefined);
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [failedSrc]);
+
   return (
     <span className={styles.sceneCover} data-previous={previous || undefined} aria-hidden={previous || undefined}>
-      <img className={styles.image} src={runSceneImage(entry, 'card')} alt="" decoding="async" draggable={false}
-        loading={priority || previous ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} />
+      <Route className={styles.coverPlaceholder} size={28} aria-hidden="true" />
+      {failedSrc !== src && (
+        <img className={styles.image} src={src} alt="" decoding="async" draggable={false}
+          onError={() => setFailedSrc(src)} loading={priority || previous ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} />
+      )}
       <strong className={styles.sceneRouteName} data-long={name.length >= 8 || undefined}>{name}</strong>
+      {showMetrics && (
+        <span className={styles.sceneRouteMetrics}>{route.distanceKm} km · {route.durationMinutes} 分钟</span>
+      )}
       {isNew && <span className={styles.sceneNewRouteTag} aria-hidden="true">新</span>}
     </span>
   );
@@ -211,7 +238,7 @@ export default function RunSceneContentView({ scene, reduceMotion, scenePickerOp
 
   return (
     <main className={styles.page + ' ' + styles.sceneHome} style={backdropStyle} id="main-content">
-      <header className={styles.homeBar}>{homeControls}</header>
+      {homeControls}
       <div className={styles.content} style={pullStyle}
         data-pulling={pullDistance > 0 || undefined} data-refreshing={refreshing || undefined}
         onPointerDown={event => {
@@ -224,18 +251,12 @@ export default function RunSceneContentView({ scene, reduceMotion, scenePickerOp
         onClickCapture={event => { if (refreshing || (event.detail > 0 && blockClick.current)) event.stopPropagation(); }}>
         <span className="sr-only" role="status">{refreshing ? '正在更新路线' : refreshResult && '路线已更新'}</span>
         <div className={styles.sceneLayout}>
-          <div className={styles.sceneHero}>
-            {artwork && (
-              <div className={styles.scenePhoto} key={artwork.cover} data-mode={artwork.cover} aria-hidden="true">
-                {reduceMotion
-                  ? <img src={runSceneCover(artwork.cover)} alt="" draggable={false} fetchPriority="high" />
-                  : <SceneFilm mode={artwork.cover} paused={scenePickerOpen} />}
-              </div>
-            )}
+          <div className={styles.sceneHero} key={scene.id}>
             <div className={styles.sceneIntro}>
               <h1>{scene.label}</h1>
               {artwork && <p>{artwork.description}</p>}
             </div>
+            {artwork && <SceneFilm mode={artwork.cover} paused={scenePickerOpen} reduceMotion={reduceMotion} />}
           </div>
           <div ref={scrollRegion} className={styles.sceneRoutes}
             onScroll={event => {
@@ -267,7 +288,7 @@ export default function RunSceneContentView({ scene, reduceMotion, scenePickerOp
                     return (
                       <li key={entry.image} data-flipping={flipping || undefined} data-new-route={isNew || undefined}
                         style={flipping ? { '--reveal-delay': `${revealDelay}ms` } as CSSProperties : undefined}>
-                        <SceneRouteButton entry={entry} route={route} previous={flipping ? before : undefined}
+                        <SceneRouteButton entry={entry} route={route} previous={flipping ? before : undefined} showMetrics
                           priority={index < 3} isNew={isNew} onClick={() => {
                             onScrollTopChange(scrollRegion.current?.scrollTop ?? 0);
                             onRouteClick(entry, route);
