@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import {
-  ArrowUp, Building2, CalendarDays, ChevronLeft, ChevronRight, CircleX, Flame, Footprints, MoonStar,
+  ArrowUp, Building2, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleX, Flame, Footprints, MoonStar,
   Pencil, RefreshCw, Route, Sparkles, Square, Sun, Timer, Trees, Waves,
 } from 'lucide-react';
 import { getSceneContentRoute, type RunSceneMode, type SceneContent } from '../journey/runScenes';
@@ -234,7 +234,8 @@ export default function AiWorkoutView({ session, saved, reduceMotion, onSavedCha
   // Keep the original layout while a keyboard resizes the webview or pans iOS.
   useLayoutEffect(() => {
     const root = page.current;
-    const host = root?.parentElement;
+    // Measure the stationary viewport, never the sheet translating in from below.
+    const host = root?.closest<HTMLElement>('.home-ai-viewport') ?? root?.parentElement;
     const field = input.current;
     const list = scroll.current;
     const viewport = window.visualViewport;
@@ -423,13 +424,14 @@ export default function AiWorkoutView({ session, saved, reduceMotion, onSavedCha
   const greeting = planning ? '想怎么安排运动？' : '今天想怎么运动？';
   const optionsTitle = result ? '试试其他路线' : planning ? '计划示例' : '灵感推荐';
   const backLabel = activeRequest ? '返回 AI 运动' : calendar ? '返回运动计划' : '返回首页';
+  const BackIcon = goBack === onBack ? ChevronDown : ChevronLeft;
   return (
-    <main ref={page} id="main-content" className={styles.page}
+    <main ref={page} className={styles.page}
       aria-labelledby="ai-workout-title" data-answered={!!question || undefined} data-reduced={reduceMotion || undefined}
       onKeyDown={event => { if (event.key === 'Escape' && !event.nativeEvent.isComposing) goBack(); }}>
       <header className={styles.header}>
         <button type="button" onClick={goBack} aria-label={backLabel}>
-          <ChevronLeft size={24} aria-hidden="true" />
+          <BackIcon size={24} aria-hidden="true" />
         </button>
         <h1 ref={heading} id="ai-workout-title" tabIndex={-1}>AI 运动</h1>
         <button type="button" aria-label="我的计划" title="我的计划" data-saved={!!saved || undefined} onClick={openMyPlan}>

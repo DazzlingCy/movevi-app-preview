@@ -187,7 +187,7 @@ export default function WorkoutPlanView({
   const action = !current ? '保存计划' : selected ? '开始运动' : jumpLabel;
 
   return (
-    <main id="main-content" className={styles.page} aria-labelledby="plan-title"
+    <main className={styles.page} aria-labelledby="plan-title"
       onKeyDown={event => {
         if (event.key === 'Escape' && !dialog) monthly ? toggleCalendar() : onBack();
       }}>

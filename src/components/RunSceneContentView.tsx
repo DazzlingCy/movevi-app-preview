@@ -10,6 +10,7 @@ interface Props {
   scene: RunSceneMode;
   reduceMotion: boolean;
   scenePickerOpen: boolean;
+  aiActive: boolean;
   showRefreshGuide: boolean;
   homeControls: ReactNode;
   scrollTop: number;
@@ -124,7 +125,7 @@ function SceneRouteCover({ entry, route, priority = false, previous = false, isN
   );
 }
 
-export default function RunSceneContentView({ scene, reduceMotion, scenePickerOpen, showRefreshGuide, homeControls, scrollTop, onScrollTopChange, onOpenRunScenes, onRefreshRoutes, onRouteClick }: Props) {
+export default function RunSceneContentView({ scene, reduceMotion, scenePickerOpen, aiActive, showRefreshGuide, homeControls, scrollTop, onScrollTopChange, onOpenRunScenes, onRefreshRoutes, onRouteClick }: Props) {
   const scrollRegion = useRef<HTMLDivElement>(null);
   const initialScrollTop = useRef(scrollTop);
   const gesture = useRef<{ id: number; x: number; y: number; action: 'refresh' | 'drawer' | null } | null>(null);
@@ -237,9 +238,9 @@ export default function RunSceneContentView({ scene, reduceMotion, scenePickerOp
   };
 
   return (
-    <main className={styles.page + ' ' + styles.sceneHome} style={backdropStyle} id="main-content">
+    <div className={styles.page + ' ' + styles.sceneHome} style={backdropStyle} role={aiActive ? undefined : 'main'} id={aiActive ? undefined : 'main-content'}>
       {homeControls}
-      <div className={styles.content} style={pullStyle}
+      <div className={styles.content} style={pullStyle} inert={aiActive}
         data-pulling={pullDistance > 0 || undefined} data-refreshing={refreshing || undefined}
         onPointerDown={event => {
           if (!event.isPrimary || event.button !== 0 || refreshing) return;
@@ -256,7 +257,7 @@ export default function RunSceneContentView({ scene, reduceMotion, scenePickerOp
               <h1>{scene.label}</h1>
               {artwork && <p>{artwork.description}</p>}
             </div>
-            {artwork && <SceneFilm mode={artwork.cover} paused={scenePickerOpen} reduceMotion={reduceMotion} />}
+            {artwork && <SceneFilm mode={artwork.cover} paused={scenePickerOpen || aiActive} reduceMotion={reduceMotion} />}
           </div>
           <div ref={scrollRegion} className={styles.sceneRoutes}
             onScroll={event => {
@@ -310,6 +311,6 @@ export default function RunSceneContentView({ scene, reduceMotion, scenePickerOp
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

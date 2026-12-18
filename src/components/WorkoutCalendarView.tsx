@@ -96,7 +96,7 @@ export function EmptyWorkoutPlan({ notice, backLabel, onBack, onCreate }: EmptyP
   const title = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => { title.current?.focus({ preventScroll: true }); }, []);
   return (
-    <main id="main-content" className={layout.page} aria-labelledby="calendar-title"
+    <main className={layout.page} aria-labelledby="calendar-title"
       onKeyDown={event => { if (event.key === 'Escape') onBack(); }}>
       <header className={layout.bar}>
         <button type="button" onClick={onBack} aria-label={backLabel}><ChevronLeft size={23} /></button>

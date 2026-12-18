@@ -70,6 +70,7 @@ svg { stroke-width: 1.8; }
   --bottom-nav-height: 62px;
   --bottom-nav-inset: max(10px, env(safe-area-inset-bottom));
   --home-toolbar-top-padding: max(12px, env(safe-area-inset-top, 0px));
+  --home-toolbar-height: 46px;
   --home-toolbar-padding: var(--home-toolbar-top-padding) var(--home-toolbar-gutter, 14px) var(--home-toolbar-bottom, 10px);
   position: relative;
   isolation: isolate;
@@ -1026,7 +1027,7 @@ body { background: var(--bg); }
 .home-commandbar-title { display: grid; align-items: center; grid-template-columns: minmax(0, 1fr); }
 .home-commandbar-title > * { grid-area: 1 / 1; }
 .home-commandbar nav {
-  height: 46px;
+  height: var(--home-toolbar-height);
   display: grid;
   align-items: center;
   border-radius: 999px;
@@ -1038,6 +1039,7 @@ body { background: var(--bg); }
   pointer-events: auto;
 }
 .home-destination-actions {
+  position: relative;
   grid-template-columns: 1.15fr 1fr 1fr;
   padding-inline: 3px;
   transition: opacity .18s ease, visibility .18s ease;
@@ -1061,17 +1063,33 @@ body { background: var(--bg); }
   -webkit-tap-highlight-color: transparent;
 }
 .home-commandbar button:focus-visible { outline: 2px solid #b0e4ff; outline-offset: 1px; }
-.home-destination-actions button[aria-current] { isolation: isolate; color: white; font-weight: 600; }
-.home-destination-actions button[aria-current]::before {
-  content: '';
+.home-destination-actions button[aria-current] { color: white; font-weight: 600; }
+.home-mode-highlight {
   position: absolute;
+  grid-column-end: span 1;
+  grid-row: 1 / 2;
   inset: 4px 0;
-  z-index: -1;
+  pointer-events: none;
   background: linear-gradient(155deg, #ffffff42, #ffffff21);
   border: 1px solid #ffffff4f;
   box-shadow: inset 0 1px 3px #ffffff14, 0 2px 5px #0001;
   border-radius: inherit;
 }
+.home-ai-viewport {
+  position: absolute;
+  inset: calc(var(--home-toolbar-top-padding) + var(--home-toolbar-height) + var(--home-toolbar-bottom, 10px)) 0 0;
+  z-index: 6;
+}
+.home-ai-viewport:empty { display: none; }
+.home-ai-sheet {
+  height: 100%;
+  overflow: clip;
+  border-radius: 22px 22px 0 0;
+  background: white;
+  box-shadow: 0 -6px 24px #0d152022;
+}
+/* Keep the navigation behind the sheet until its exit finishes. */
+.phone-shell:has(.home-ai-sheet) .bottom-nav { visibility: hidden; }
 .home-run-mode-entry svg { flex: none; width: 14px; height: 14px; }
 .home-run-mode-entry span { overflow: hidden; text-overflow: ellipsis; }
 .home-city-list-entry__new {

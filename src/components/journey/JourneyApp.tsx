@@ -228,7 +228,10 @@ interface HomeControlsProps {
   deviceConnected: boolean;
   onRunScenes: () => void;
   onAiWorkout: () => void;
-  aiButtonRef: (button: HTMLButtonElement | null) => void;
+  aiActive: boolean;
+  aiButtonRef: ComponentProps<'button'>['ref'];
+  onWorld: () => void;
+  reduceMotion: boolean;
   onDevice: () => void;
   onLegacyFeature: (feature: LegacyFeature) => void;
 }
@@ -277,24 +280,27 @@ type ActivityRouteTarget = {
   scene?: SceneContent;
 };
 
-function HomeToolbar({ newCityIds, deviceConnected, onRunScenes, onAiWorkout, aiButtonRef, onDevice, onLegacyFeature,
+function HomeToolbar({ newCityIds, deviceConnected, onRunScenes, onAiWorkout, aiActive, aiButtonRef, reduceMotion, onDevice, onLegacyFeature,
   sceneName, onWorld, onWorldPointerDown }: HomeControlsProps & {
   sceneName?: string;
-  onWorld: () => void;
   onWorldPointerDown?: (event: PointerEvent<HTMLButtonElement>) => void;
 }) {
   const hasNewCity = newCityIds.length > 0;
+  const current = aiActive ? 'ai' : sceneName ? 'scene' : 'world';
   return (
     <header className="home-commandbar">
       <div className="home-commandbar-title">
-        {!sceneName && <h1>今天跑哪里？</h1>}
+        {current === 'world' && <h1>今天跑哪里？</h1>}
         <nav className="home-destination-actions" aria-label="运动方式">
+          <motion.span aria-hidden="true" className="home-mode-highlight"
+            style={{ gridColumnStart: current === 'scene' ? 1 : current === 'world' ? 2 : 3 }}
+            layout={!reduceMotion} transition={{ duration: .24, ease: [.2, .78, .22, 1] }} />
           <button type="button" className="home-run-mode-entry" aria-haspopup="dialog"
-            aria-current={sceneName ? 'page' : undefined}
+            aria-current={current === 'scene' ? 'page' : undefined}
             aria-label={sceneName ? `随时运动：${sceneName}，切换模式` : '随时运动'} onClick={onRunScenes}>
             <SlidersHorizontal aria-hidden="true" /><span>{sceneName ?? '随时运动'}</span>
           </button>
-          <button type="button" className="home-city-list-entry" aria-current={!sceneName ? 'page' : undefined}
+          <button type="button" className="home-city-list-entry" aria-current={current === 'world' ? 'page' : undefined}
             aria-controls={sceneName ? undefined : 'home-city-carousel'}
             aria-description={hasNewCity ? '有新开放的城市' : undefined}
             onPointerDown={onWorldPointerDown} onClick={onWorld}>
@@ -302,6 +308,7 @@ function HomeToolbar({ newCityIds, deviceConnected, onRunScenes, onAiWorkout, ai
             {hasNewCity && <i className="home-city-list-entry__new" aria-hidden="true" />}
           </button>
           <button type="button" className="home-ai-entry" ref={aiButtonRef}
+            aria-current={aiActive ? 'page' : undefined}
             aria-description="匹配运动路线或生成运动计划" onClick={onAiWorkout}>
             <Sparkles aria-hidden="true" /><span>AI 运动</span>
           </button>
@@ -750,12 +757,13 @@ function HomePage({ state, recommendations, todayExercise, dailyGoalKm, allowGoa
   }, [state.currentCityId, state.completedCityIds.length]);
 
   return (
-    <main className="page page--home" id="main-content">
+    <div className="page page--home" role={controls.aiActive ? undefined : 'main'} id={controls.aiActive ? undefined : 'main-content'}>
       <HomeToolbar {...controls} onWorldPointerDown={handleCtaPointerDown} onWorld={() => {
+        if (controls.aiActive) return controls.onWorld();
         scheduleNearestCitySelection();
         carouselRef.current?.focus({ preventScroll: true });
       }} />
-      <section className="home-city-swipe-zone" aria-label="城市与旅程进度" onPointerDown={handleSwipeStart} onPointerUp={handleSwipeEnd} onPointerCancel={() => { swipeStartRef.current = null; }}>
+      <section className="home-city-swipe-zone" inert={controls.aiActive} aria-label="城市与旅程进度" onPointerDown={handleSwipeStart} onPointerUp={handleSwipeEnd} onPointerCancel={() => { swipeStartRef.current = null; }}>
         <div
           id="home-city-carousel"
           className="destination-carousel"
@@ -976,7 +984,7 @@ function HomePage({ state, recommendations, todayExercise, dailyGoalKm, allowGoa
           <UsersRound aria-hidden="true"/><span>找搭子一起跑</span><ChevronRight aria-hidden="true"/>
         </button>
       </section>
-    </main>
+    </div>
   );
 }
 
@@ -1693,13 +1701,7 @@ export default function JourneyApp() {
   const [routeCityId, setRouteCityId] = useState<string | null>(null);
   const [routeSuggestionSource, setRouteSuggestionSource] = useState<'daily' | null>(null);
   const [scenePickerOpen, setScenePickerOpen] = useState(false);
-  const restoreAiFocus = useRef(false);
-  const aiButtonRef = useCallback((button: HTMLButtonElement | null) => {
-    if (button && restoreAiFocus.current) {
-      restoreAiFocus.current = false;
-      button.focus({ preventScroll: true });
-    }
-  }, []);
+  const aiButtonRef = useRef<HTMLButtonElement>(null);
   const [aiWorkout, setAiWorkout] = useState<AiWorkoutSession | null>(null);
   const [savedWorkoutPlan, setSavedWorkoutPlan] = useState<WorkoutPlan>();
   const [selectedScene, setSelectedScene] = useState<RunSceneMode | null>(null);
@@ -1864,6 +1866,7 @@ export default function JourneyApp() {
     if (scene?.id !== selectedScene?.id || scene?.entries !== selectedScene?.entries) {
       sceneScrollTop.current = 0;
     }
+    setAiWorkout(null);
     setSelectedScene(scene);
     closeRunScenes();
   };
@@ -2218,9 +2221,10 @@ export default function JourneyApp() {
   const lastRunRoute = state.lastRun ? getJourneyRoute(state.lastRun.cityId, state.lastRun.routeId) : undefined;
   const pendingCity = state.pendingNextCityId ? getJourneyCity(state.pendingNextCityId) : undefined;
   const homeControls: HomeControlsProps = {
-    newCityIds, deviceConnected, aiButtonRef,
+    newCityIds, deviceConnected, aiButtonRef, aiActive: !!aiWorkout, reduceMotion,
     onRunScenes: openRunScenes,
-    onAiWorkout: () => setAiWorkout({ query: '' }),
+    onAiWorkout: () => setAiWorkout(current => current ?? { query: '' }),
+    onWorld: () => selectRunScene(null),
     onDevice: () => setUtilityMode('device'),
     onLegacyFeature: openLegacyFeature,
   };
@@ -2352,20 +2356,6 @@ export default function JourneyApp() {
               onStart={speed => startRun(sceneRoute.route, { scene: sceneRoute.entry, modeId: sceneModeId, speed })} />
           </motion.div>
         )
-        : aiWorkout ? (
-          // Keep the home layer mounted so AnimatePresence never fades to the dark shell on entry.
-          <motion.div className="screen-layer" key="home" initial={false} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            <AiWorkoutView session={aiWorkout} saved={savedWorkoutPlan} onSavedChange={setSavedWorkoutPlan} reduceMotion={reduceMotion}
-              onBack={() => {
-                restoreAiFocus.current = true;
-                setAiWorkout(null);
-              }}
-              onRouteClick={(entry, route, session) => {
-                setAiWorkout(session);
-                setSceneRoute({ entry, route });
-              }} />
-          </motion.div>
-        )
         : routeSheetCity && selectedRouteData ? <motion.div className="screen-layer" key="legacy-route-detail" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><RouteDetailView cityId={routeSheetCity.id} routeIndex={selectedRouteData.order} image={cityImageFor(routeSheetCity)} routeOverride={toLegacyRouteItem(selectedRouteData, state, recommendationsOpen)} currentJourney={{ name:currentCity.name, image:cityImageFor(currentCity), completed:currentCityCompletedRoutes, total:currentCity.routes.length }} onContinueJourney={continueCurrentJourney} unselectedCityName={!recommendationsOpen && !['current', 'completed'].includes(getCityStatus(state, routeSheetCity.id)) ? routeSheetCity.name : undefined} onBack={closeRouteDetail} onStart={startSelectedRoute} /></motion.div>
         : recommendationsOpen ? (
           <motion.div className="screen-layer" key="daily-recommendations" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}>
@@ -2383,16 +2373,17 @@ export default function JourneyApp() {
         : activeTab === 'profile' ? <motion.div className="screen-layer" key="profile" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><ProfilePage totals={totals} countryLevel={countryLevel} onDevice={() => setUtilityMode('device')} onLevel={() => openLegacyFeature('level')} onSettings={() => setUtilityMode('profile')} onFeature={label => setNotice(`${label} · 演示入口`)} /></motion.div>
         : activeTab === 'activity' ? <motion.div className="screen-layer" key="activity" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><EventsTab rewards={coinRewards} cityRelayPreview={puzzleDemo} onRun={() => selectPrimaryTab('home')} onToast={showBenefitsToast} onSelectMedalLottery={() => openLegacyFeature('medalLottery')} onSelectTeamRelay={() => openLegacyFeature('teamRelay')} onSelectHundredCities={() => openLegacyFeature('hundredCities')} /></motion.div>
         : activeTab === 'world' ? <motion.div className="screen-layer" key="world" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}><MapPage state={state} totals={totals} onOpenCity={openCity} onCities={() => setCityListOpen(true)} onCommunity={() => openLegacyFeature('community')} onCountryLevel={() => openLegacyFeature('level')} /></motion.div>
-        : <motion.div className="screen-layer" key="home" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+        : <motion.div className="screen-layer" key="home" initial={aiWorkout ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
           <div className="screen-layer" inert={scenePickerOpen}>
             {selectedScene ? (
               <Fragment key={`${selectedScene.id}:${lastPreviewLead.current ?? ''}`}>
                 <RunSceneContentView
                   scene={selectedScene}
                   reduceMotion={reduceMotion}
+                  aiActive={!!aiWorkout}
                   scenePickerOpen={scenePickerOpen}
                   showRefreshGuide={showSceneRefreshGuide}
-                  homeControls={<HomeToolbar {...homeControls} sceneName={selectedScene.label} onWorld={() => selectRunScene(null)} />}
+                  homeControls={<HomeToolbar {...homeControls} sceneName={selectedScene.label} />}
                   scrollTop={sceneScrollTop.current}
                   onScrollTopChange={position => { sceneScrollTop.current = position; }}
                   onOpenRunScenes={openRunScenes}
@@ -2403,6 +2394,26 @@ export default function JourneyApp() {
             ) : (
                 <HomePage {...homeControls} state={state} recommendations={recommendations} todayExercise={dailyExercise.totals} dailyGoalKm={dailyExercise.goalKm} allowGoalAnimation={!showDeviceConnectedPrompt && !reduceMotion} onEditDailyGoal={() => { setNotice(''); setDailyGoalOpen(true); }} city={homeCity} onRoutes={openCity} onRecommendations={openRecommendations} onBrowseCity={setHomeCityId} onSelectNextCity={(cityId) => { setSelectedCandidateId(cityId); dispatch({ type: 'SELECT_NEXT_CITY', cityId }); }} focusNextStation={focusNextStation} onNextStationFocused={clearNextStationFocus} onCarouselEnd={() => setNotice('更多城市敬请期待', 'centered')} />
             )}
+            <div className="home-ai-viewport" id={aiWorkout ? 'main-content' : undefined} inert={!aiWorkout}>
+              <AnimatePresence initial={false}>
+                {aiWorkout && (
+                  <motion.div key="ai-workout" className="home-ai-sheet"
+                    initial={{ y: reduceMotion ? 0 : '100%' }} animate={{ y: 0 }}
+                    transition={{ duration: reduceMotion ? 0 : .36, ease: [.22, .78, .22, 1] }}
+                    exit={{ y: reduceMotion ? 0 : '100%', transition: { duration: reduceMotion ? 0 : .24, ease: [.4, 0, .8, .42] } }}>
+                    <AiWorkoutView session={aiWorkout} saved={savedWorkoutPlan} onSavedChange={setSavedWorkoutPlan} reduceMotion={reduceMotion}
+                      onBack={() => {
+                        setAiWorkout(null);
+                        aiButtonRef.current?.focus({ preventScroll: true });
+                      }}
+                      onRouteClick={(entry, route, session) => {
+                        setAiWorkout(session);
+                        setSceneRoute({ entry, route });
+                      }} />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
           <AnimatePresence>
             {scenePickerOpen && (
