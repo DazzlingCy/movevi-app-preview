@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { Armchair, Check, GalleryHorizontalEnd, House, TrendingUp } from 'lucide-react';
 import { CITY_CARD_MODE_LABEL, type RunSceneMode } from '../journey/runScenes';
 import { RUN_SCENE_SIDEBAR_TAGS, type RunSceneChoice } from '../journey/runSceneTags';
 import { runSceneCover } from '../journey/runSceneArtwork';
+import { warmScenePickerPosters, warmScenePoster } from '../journey/runSceneMedia';
 import styles from './RunSceneView.module.css';
 
 const tagIcons = {
@@ -26,6 +27,7 @@ export default function RunSceneView({ selection, cityAccent, onSelect, onClose 
   useLayoutEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
   }, []);
+  useEffect(() => warmScenePickerPosters(RUN_SCENE_SIDEBAR_TAGS.map(tag => tag.cover)), []);
 
   return (
     <div id="run-scene-content" className={styles.page} role="dialog" aria-modal="true" aria-labelledby="run-scene-title"
@@ -66,6 +68,9 @@ export default function RunSceneView({ selection, cityAccent, onSelect, onClose 
               const active = selection?.id === mode.id;
               return (
                 <button key={key} className={styles.tagCard} type="button" aria-pressed={active}
+                  onPointerDown={event => {
+                    if (event.isPrimary && event.button === 0) void warmScenePoster(cover, 'high');
+                  }}
                   onClick={() => onSelect(mode)}>
                   <img className={styles.tagCover} src={runSceneCover(cover)} alt="" decoding="async" />
                   <span className={styles.tagLabel}><Icon size={19} aria-hidden="true" />{label}</span>

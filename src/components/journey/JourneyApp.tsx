@@ -55,7 +55,8 @@ import { finishWorkoutDay } from '../../journey/workoutCalendar';
 import { CITY_CARD_MODE_LABEL, getSceneContentRoute, runSceneImage, type RunSceneMode, type SceneContent } from '../../journey/runScenes';
 import type { RunSpeed } from '../../journey/runSpeed';
 import { defaultRunExperience, getRunModeExperience, type RunMusicTrack } from '../../journey/runModeExperience';
-import { chooseRunScenePreview, type RunSceneChoice } from '../../journey/runSceneTags';
+import { chooseRunScenePreview, RUN_SCENE_SIDEBAR_TAGS, type RunSceneChoice } from '../../journey/runSceneTags';
+import { warmScenePoster, warmSceneRouteImages } from '../../journey/runSceneMedia';
 import RunSceneContentView from '../RunSceneContentView';
 import homeRunStyles from './HomeRunElements.module.css';
 import { periodParticipation, puzzleComplete, puzzleAllPieces, canRunPuzzleRoute, duoGoalComplete, sharedPuzzleRoute, type PuzzlePiece, type PuzzleRoute } from '../../journey/puzzleTeam';
@@ -1865,6 +1866,11 @@ export default function JourneyApp() {
     }
     if (scene?.id !== selectedScene?.id || scene?.entries !== selectedScene?.entries) {
       sceneScrollTop.current = 0;
+    }
+    if (scene) {
+      const cover = RUN_SCENE_SIDEBAR_TAGS.find(tag => tag.mode.id === scene.id)?.cover;
+      if (cover) void warmScenePoster(cover, 'high');
+      void Promise.allSettled(warmSceneRouteImages(scene.entries.slice(0, 3)));
     }
     setAiWorkout(null);
     setSelectedScene(scene);

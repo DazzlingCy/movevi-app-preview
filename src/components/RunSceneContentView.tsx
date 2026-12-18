@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { ChevronDown, RefreshCw, Route } from 'lucide-react';
 import { runSceneCover, runSceneFilm, type RunSceneArtwork } from '../journey/runSceneArtwork';
+import { warmSceneRouteImages } from '../journey/runSceneMedia';
 import { getNextRunScenePreviewEntries, RUN_SCENE_SIDEBAR_TAGS } from '../journey/runSceneTags';
 import { getSceneContentRoute, runSceneImage, type RunSceneMode, type SceneContent } from '../journey/runScenes';
 import type { JourneyRoute } from '../journey/types';
@@ -39,12 +40,48 @@ const maxPullOffset = 72;
 function SceneFilm({ mode, paused, reduceMotion }: { mode: RunSceneArtwork; paused: boolean; reduceMotion: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [unavailable, setUnavailable] = useState(false);
+  const [activated, setActivated] = useState(false);
+  const [hasFrame, setHasFrame] = useState(false);
+  const [posterReady, setPosterReady] = useState(false);
   const showStill = reduceMotion || unavailable;
   const film = runSceneFilm(mode);
 
   useEffect(() => {
+    if (showStill) setHasFrame(false);
+    if (showStill || paused || activated) return;
+    let timer: number | undefined;
+    const activate = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      if (posterReady) setActivated(true);
+      else timer = window.setTimeout(() => {
+        if (!document.hidden) setActivated(true);
+      }, 350);
+    };
+    activate();
+    document.addEventListener('visibilitychange', activate);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', activate);
+    };
+  }, [activated, paused, posterReady, showStill]);
+
+  useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video || !activated) return;
+    let cancelled = false;
+    let frame: number | undefined;
+    const reveal = () => {
+      if (cancelled) return;
+      if (typeof video.requestVideoFrameCallback === 'function') {
+        if (frame === undefined) frame = video.requestVideoFrameCallback(() => {
+          frame = undefined;
+          if (!cancelled) setHasFrame(true);
+        });
+      } else {
+        setHasFrame(true);
+      }
+    };
     const syncPlayback = () => {
       if (paused || document.hidden) {
         video.pause();
@@ -52,27 +89,36 @@ function SceneFilm({ mode, paused, reduceMotion }: { mode: RunSceneArtwork; paus
         video.muted = true;
         void video.play().catch(error => {
           // Pausing during a mode change can interrupt an outstanding play request.
-          if (error.name !== 'AbortError' && video.isConnected) setUnavailable(true);
+          if (!cancelled && error.name !== 'AbortError' && video.isConnected) setUnavailable(true);
         });
       }
     };
+    video.addEventListener('playing', reveal);
     syncPlayback();
+    if (!video.paused && video.readyState >= 2) reveal();
     document.addEventListener('visibilitychange', syncPlayback);
     return () => {
+      cancelled = true;
+      if (frame !== undefined) video.cancelVideoFrameCallback?.(frame);
+      video.removeEventListener('playing', reveal);
       document.removeEventListener('visibilitychange', syncPlayback);
       video.pause();
     };
-  }, [paused, showStill]);
+  }, [activated, paused, showStill]);
 
   return (
     <div className={styles.scenePhoto} data-mode={mode} aria-hidden="true">
-      {showStill
-        ? <img src={film.poster} alt="" draggable={false} fetchPriority="high" onError={event => {
-            const image = event.currentTarget;
-            if (image.getAttribute('src') === film.poster) image.src = runSceneCover(mode);
-          }} />
-        : <video ref={videoRef} {...film} muted loop playsInline preload="metadata"
-            disablePictureInPicture onError={() => setUnavailable(true)} />}
+      {!showStill && activated && <video ref={videoRef} src={film.src} poster={film.poster}
+        muted loop playsInline preload={paused ? 'none' : 'auto'} disablePictureInPicture
+        onError={() => setUnavailable(true)} />}
+      <img className={styles.scenePoster} src={film.poster} alt="" draggable={false} loading="eager"
+        fetchPriority="high" decoding="async" hidden={!showStill && hasFrame}
+        onLoad={() => setPosterReady(true)}
+        onError={event => {
+          const image = event.currentTarget;
+          if (image.getAttribute('src') === film.poster) image.src = runSceneCover(mode);
+          else setPosterReady(true);
+        }} />
     </div>
   );
 }
@@ -114,7 +160,7 @@ function SceneRouteCover({ entry, route, priority = false, previous = false, isN
       <Route className={styles.coverPlaceholder} size={28} aria-hidden="true" />
       {failedSrc !== src && (
         <img className={styles.image} src={src} alt="" decoding="async" draggable={false}
-          onError={() => setFailedSrc(src)} loading={priority || previous ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} />
+          onError={() => setFailedSrc(src)} loading={priority || previous ? 'eager' : 'lazy'} fetchPriority={priority ? 'auto' : 'low'} />
       )}
       <strong className={styles.sceneRouteName} data-long={name.length >= 8 || undefined}>{name}</strong>
       {showMetrics && (
@@ -174,14 +220,16 @@ export default function RunSceneContentView({ scene, reduceMotion, scenePickerOp
       setRefreshResult({ previousCards: routes, newCovers: new Set(newEntries.map(entry => entry.image)) });
     };
     let timer = window.setTimeout(finish, 1200);
-    void Promise.allSettled(newEntries.map(entry => {
-      const image = new Image();
-      image.src = runSceneImage(entry, 'card');
-      return image.decode();
-    })).then(() => {
+    const firstRow = newEntries.slice(0, 3);
+    const rest = newEntries.slice(3);
+    const firstRowReady = warmSceneRouteImages(firstRow);
+    void Promise.allSettled(warmSceneRouteImages(rest, 'low'));
+    // Reveal as soon as the visible row is ready, rather than waiting for
+    // every offscreen image plus an artificial loading animation.
+    void Promise.allSettled(firstRowReady).then(() => {
       if (!active) return;
       window.clearTimeout(timer);
-      timer = window.setTimeout(finish, Math.max(0, 560 - (performance.now() - started)));
+      timer = window.setTimeout(finish, Math.max(0, 180 - (performance.now() - started)));
     });
     return () => {
       active = false;

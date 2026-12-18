@@ -280,11 +280,14 @@
 }
 .scenePhoto :is(img, video) {
   display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: var(--scene-focal-point) top;
 }
+.scenePhoto .scenePoster[hidden] { display: none; }
 .scenePhoto::after {
   content: '';
   position: absolute;
