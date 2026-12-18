@@ -9,6 +9,16 @@
     <meta name="theme-color" content="#f7f3e8" />
     <meta name="description" content="MOVEVI 木卫六极简环球跑步旅程" />
     <title>MOVEVI·中文版</title>
+    <script>
+      // The production preview starts in Tokyo except for direct links to the relay.
+      if ('%MODE%' === 'production' && !/[?&](puzzleDemo|relayDemo)=1(?:&|$)/.test(location.search)) {
+        const cover = document.createElement('link');
+        cover.rel = 'preload';
+        cover.as = 'image';
+        cover.href = '%BASE_URL%images/cities/fullscreen/65f540eb13d5aacc3156.webp';
+        document.head.append(cover);
+      }
+    </script>
   </head>
   <body>
     <div class="ios-status-edge" aria-hidden="true"></div>

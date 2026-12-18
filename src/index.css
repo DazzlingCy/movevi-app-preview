@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "tailwindcss" source(".");
 
 :root {
   --bg: #e7e2d5;
@@ -92,6 +92,17 @@ svg { stroke-width: 1.8; }
 
 .screen-layer, .overlay-layer { position: absolute; inset: 0; }
 .screen-layer { z-index: 1; }
+.screen-loading {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  height: 100%;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 14px;
+}
+.screen-loading button { padding: 10px 20px; border-radius: 22px; color: var(--ink); background: var(--paper-2); }
 .run-scene-layer { z-index: 2; }
 .overlay-layer { z-index: 30; pointer-events: none; }
 .overlay-layer > * { pointer-events: auto; }
@@ -927,8 +938,8 @@ h1, h2, h3, p { margin-top: 0; }
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 18px;
-  --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", system-ui, sans-serif;
-  --font-body: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", system-ui, sans-serif;
+  --font-display: system-ui, sans-serif;
+  --font-body: system-ui, sans-serif;
   color-scheme: dark;
 }
 
@@ -1192,6 +1203,10 @@ body { background: var(--bg); }
   --journey-card-scale: 1;
   --journey-card-opacity: 1;
   z-index: 2;
+}
+.destination-journey-card:not(.is-active) {
+  /* The track fixes card dimensions, so distant cities can skip layout and paint. */
+  content-visibility: auto;
 }
 .destination-carousel .destination-journey-card.is-active {
   border-color: rgba(255,255,255,.15);

@@ -7,6 +7,7 @@ test('the picker does not speculate on metered or very slow connections', () => 
   assert.equal(canSpeculateSceneImages({ saveData: true, effectiveType: '4g' }), false);
   assert.equal(canSpeculateSceneImages({ effectiveType: '2g' }), false);
   assert.equal(canSpeculateSceneImages({ effectiveType: 'slow-2g' }), false);
+  assert.equal(canSpeculateSceneImages({ effectiveType: '3g' }), false);
   assert.equal(canSpeculateSceneImages({ effectiveType: '4g' }), true);
   assert.equal(canSpeculateSceneImages(), true);
 });

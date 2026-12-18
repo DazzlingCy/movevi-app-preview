@@ -33,13 +33,13 @@ export interface RunScene extends RunSceneMode {
 export const CITY_CARD_MODE_LABEL = '跑遍世界';
 
 export function runSceneImage(entry: Pick<SceneCover, 'image' | 'coverImage'>, size: 'cover' | 'thumbnail' | 'card' = 'cover') {
+  const base = import.meta.env?.BASE_URL ?? './';
   if (entry.coverImage) {
     const routeSize = size === 'card' ? 'list' : size === 'cover' ? 'feature' : 'thumbnail';
-    const base = size === 'card' ? import.meta.env?.BASE_URL ?? './' : undefined;
     return resolveRecommendationCover(entry.coverImage, routeSize, base) ?? entry.coverImage;
   }
-  const folder = size === 'thumbnail' ? 'images/run-scenes/thumbnails/' : 'images/run-scenes/';
-  return import.meta.env.BASE_URL + folder + entry.image + '.webp';
+  const folder = size === 'thumbnail' ? 'thumbnails/' : size === 'card' ? 'cards/' : '';
+  return `${base}images/run-scenes/${folder}${entry.image}.webp`;
 }
 
 export const RUN_SCENES: readonly RunScene[] = [

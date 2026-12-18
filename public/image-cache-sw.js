@@ -55,7 +55,9 @@ self.addEventListener('fetch', event => {
   const scope = new URL(self.registration.scope);
   if (url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
   const path = url.pathname.slice(scope.pathname.length);
-  if (!imagePath.test(path) || !(path.startsWith('images/') || path.startsWith('globe/') || !path.includes('/'))) return;
+  if (!imagePath.test(path)) return;
+  const scenePoster = path.startsWith('video/run-scenes/') && path.endsWith('.webp');
+  if (!scenePoster && !path.startsWith('images/') && !path.startsWith('globe/') && path.includes('/')) return;
   const job = cacheImage(request);
   event.respondWith(job.then(result => result.response));
   // Do not wait for the full body to be stored before displaying the image.

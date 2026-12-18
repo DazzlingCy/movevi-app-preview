@@ -21,12 +21,15 @@ function matches(input: string) {
 
 test('all candidate routes have local card and detail covers', () => {
   for (const entry of RUN_SCENE_ROUTE_POOL) {
-    const covers = entry.coverImage
-      ? [runSceneImage(entry, 'card'), runSceneImage(entry, 'cover')]
-      : [`images/run-scenes/${entry.image}.webp`];
-    for (const path of covers) {
-      const file = statSync(resolve('public', path));
-      assert.ok(file.isFile() && file.size > 0, path);
+    const cardPath = runSceneImage(entry, 'card');
+    const detailPath = runSceneImage(entry);
+    const card = statSync(resolve('public', cardPath));
+    const detail = statSync(resolve('public', detailPath));
+    assert.ok(card.isFile() && card.size > 0, cardPath);
+    assert.ok(detail.isFile() && detail.size > 0, detailPath);
+    if (!entry.coverImage) {
+      assert.equal(detailPath, `./images/run-scenes/${entry.image}.webp`);
+      assert.ok(card.size < detail.size, `Expected a smaller card for ${entry.image}`);
     }
   }
 });

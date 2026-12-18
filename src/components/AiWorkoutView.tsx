@@ -6,6 +6,7 @@ import {
 import { getSceneContentRoute, type RunSceneMode, type SceneContent } from '../journey/runScenes';
 import type { JourneyRoute } from '../journey/types';
 import { matchWorkout } from '../journey/workoutMatcher';
+import { warmSceneRouteImages } from '../journey/runSceneMedia';
 import { wantsWorkoutPlan } from '../journey/workoutPlanRequest';
 import { createWorkoutPlan, type WorkoutPlan } from '../journey/workoutPlan';
 import WorkoutPlanView, { WorkoutPlanPreview, type PlanPosition } from './WorkoutPlanView';
@@ -40,6 +41,10 @@ function getRecommendations(batch: number) {
   });
   recommendationCache.set(index, cards);
   return cards;
+}
+
+export function warmWorkoutSuggestions() {
+  warmSceneRouteImages(getRecommendations(0).map(card => card.entry));
 }
 
 const planExamples = [

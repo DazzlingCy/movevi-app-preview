@@ -13,7 +13,7 @@
   color-scheme: light;
   color: #111214;
   background: #fff;
-  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+  font: 15px/1.45 var(--font-body);
   -webkit-tap-highlight-color: transparent;
 }
 .page :is(h1, h2, p) { margin: 0; }

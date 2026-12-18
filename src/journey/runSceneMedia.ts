@@ -44,7 +44,7 @@ export function warmSceneImage(src: string, priority: WarmPriority = 'low'): Pro
 }
 
 export function canSpeculateSceneImages(connection?: { saveData?: boolean; effectiveType?: string }) {
-  return !connection?.saveData && !['slow-2g', '2g'].includes(connection?.effectiveType ?? '');
+  return !connection?.saveData && !['slow-2g', '2g', '3g'].includes(connection?.effectiveType ?? '');
 }
 
 export function warmScenePoster(mode: RunSceneArtwork, priority: WarmPriority = 'low') {

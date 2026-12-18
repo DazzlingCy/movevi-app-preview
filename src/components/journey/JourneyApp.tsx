@@ -18,23 +18,15 @@ import {
 import type { JourneyCity, JourneyRoute, JourneyState, RunResult } from '../../journey/types';
 import { emptyFirstCityRewards, FIRST_CITY_REWARDS, formatRewardCoins, loadFirstCityRewards, restoreFirstCityJourney } from '../../journey/firstCityRewards';
 import { useFirstCityRewards } from '../../journey/useFirstCityRewards';
-import CityRoutesView, { type CityRouteListItem } from '../CityRoutesView';
+import type { CityRouteListItem } from '../CityRoutesView';
 import CityImage from '../CityImage';
 import CoinRewardBadge from '../CoinRewardBadge';
-import CommunityView from '../CommunityView';
-import EventsTab from '../EventsTab';
-import HundredCitiesView from '../HundredCitiesView';
-import JourneyLevelView from '../JourneyLevelView';
 import LeaderboardView, { defaultLeaderboardRank } from '../LeaderboardView';
-import MedalLotteryView from '../MedalLotteryView';
-import OnlineSupportView from '../OnlineSupportView';
-import MyDevicesView from '../MyDevicesView';
 import DeviceConnectedPrompt from '../DeviceConnectedPrompt';
 import { resolveCityCover, resolveLocalImage, resolveRecommendationCover } from '../../lib/localImages';
 import RouteDetailView from '../RouteDetailView';
 import RunPlaybackView from '../RunPlaybackView';
-import TeamRelayView from '../TeamRelayView';
-import MileageTeamView, { type MileageChoice } from '../MileageTeamView';
+import type { MileageChoice } from '../MileageTeamView';
 import { findMileageMode, mileageModes } from '../../journey/mileageTeamTargets';
 import { mileageGrantId, type MileageTarget } from '../../journey/mileageTeams';
 import { useMileageTeam, type MileageRunSession } from '../../journey/useMileageTeam';
@@ -49,7 +41,7 @@ import { useCoinRewards } from '../../journey/useCoinRewards';
 import { getDailyRouteRecommendations, type DailyRouteRecommendation } from '../../journey/routeRecommendations';
 import DailyRouteRecommendationsView from '../DailyRouteRecommendationsView';
 import RunSceneView from '../RunSceneView';
-import AiWorkoutView, { type AiWorkoutSession } from '../AiWorkoutView';
+import AiWorkoutView, { warmWorkoutSuggestions, type AiWorkoutSession } from '../AiWorkoutView';
 import type { WorkoutPlan } from '../../journey/workoutPlan';
 import { finishWorkoutDay } from '../../journey/workoutCalendar';
 import { CITY_CARD_MODE_LABEL, getSceneContentRoute, runSceneImage, type RunSceneMode, type SceneContent } from '../../journey/runScenes';
@@ -61,11 +53,22 @@ import RunSceneContentView from '../RunSceneContentView';
 import homeRunStyles from './HomeRunElements.module.css';
 import { periodParticipation, puzzleComplete, puzzleAllPieces, canRunPuzzleRoute, duoGoalComplete, sharedPuzzleRoute, type PuzzlePiece, type PuzzleRoute } from '../../journey/puzzleTeam';
 import { getPuzzleSceneRoute, getPuzzleScenes, isPuzzleScene } from '../../journey/puzzleScenes';
-import FirstCityRewardsView from '../FirstCityRewardsView';
-import WeekendMedleyView from '../WeekendMedleyView';
+import { deferredScreen } from './deferredScreen';
 import Modal from './Modal';
 
 const JourneyGlobe = lazy(() => import('./JourneyGlobe'));
+const CityRoutesView = deferredScreen(() => import('../CityRoutesView'));
+const CommunityView = deferredScreen(() => import('../CommunityView'));
+const EventsTab = deferredScreen(() => import('../EventsTab'));
+const HundredCitiesView = deferredScreen(() => import('../HundredCitiesView'));
+const JourneyLevelView = deferredScreen(() => import('../JourneyLevelView'));
+const MedalLotteryView = deferredScreen(() => import('../MedalLotteryView'));
+const OnlineSupportView = deferredScreen(() => import('../OnlineSupportView'));
+const MyDevicesView = deferredScreen(() => import('../MyDevicesView'));
+const TeamRelayView = deferredScreen(() => import('../TeamRelayView'));
+const MileageTeamView = deferredScreen(() => import('../MileageTeamView'));
+const FirstCityRewardsView = deferredScreen(() => import('../FirstCityRewardsView'));
+const WeekendMedleyView = deferredScreen(() => import('../WeekendMedleyView'));
 
 const JOURNEY_CITY_SEQUENCE: JourneyCity[] = JOURNEY_SEQUENCE
   .map(cityId => getJourneyCity(cityId))
@@ -310,6 +313,9 @@ function HomeToolbar({ newCityIds, deviceConnected, onRunScenes, onAiWorkout, ai
           </button>
           <button type="button" className="home-ai-entry" ref={aiButtonRef}
             aria-current={aiActive ? 'page' : undefined}
+            onPointerDown={event => {
+              if (!aiActive && event.isPrimary && event.button === 0) warmWorkoutSuggestions();
+            }}
             aria-description="匹配运动路线或生成运动计划" onClick={onAiWorkout}>
             <Sparkles aria-hidden="true" /><span>AI 运动</span>
           </button>
@@ -338,11 +344,13 @@ function HomeCityCover({ city, priority, className = 'destination-card__photo' }
   className?: string;
 }) {
   const [failedSources, setFailedSources] = useState<string[]>([]);
+  const [hasPortrait, setHasPortrait] = useState(priority === 'high');
   const source = cityImageSource(city);
   const original = cityImageFor(city);
   const cover = resolveCityCover(source, 'cover');
-  // Only the current city needs the high-resolution portrait. Neighbours stay lightweight.
-  const preferred = priority === 'high' ? resolveCityCover(source, 'fullscreen') : cover;
+  // Do not download a second, lower-resolution image as the active card slides away.
+  const portrait = priority === 'high' || hasPortrait;
+  const preferred = resolveCityCover(source, portrait ? 'fullscreen' : 'grid');
   const src = [preferred, cover].find(url => !failedSources.includes(url)) ?? original;
 
   return (
@@ -351,6 +359,7 @@ function HomeCityCover({ city, priority, className = 'destination-card__photo' }
       src={src}
       fetchPriority={priority}
       decoding="async"
+      onLoad={() => { if (priority === 'high') setHasPortrait(true); }}
       alt=""
       onError={() => {
         if (src !== original) setFailedSources(failed => [...failed, src]);
@@ -487,10 +496,15 @@ function HomePage({ state, recommendations, todayExercise, dailyGoalKm, allowGoa
     const carousel = carouselRef.current;
     if (!carousel || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(entries => {
-      const nearby = entries.filter(entry => entry.intersectionRatio >= 0.3);
-      if (!nearby.length) return;
-      nearby.forEach(entry => observer.unobserve(entry.target));
-      setNearbyCoverIds(ids => new Set([...ids, ...nearby.map(entry => (entry.target as HTMLElement).dataset.cityId ?? 'next-station')]));
+      setNearbyCoverIds(ids => {
+        const next = new Set(ids);
+        for (const entry of entries) {
+          const id = (entry.target as HTMLElement).dataset.cityId ?? 'next-station';
+          if (entry.intersectionRatio >= .3) next.add(id);
+          else next.delete(id);
+        }
+        return next.size === ids.size && [...next].every(id => ids.has(id)) ? ids : next;
+      });
     }, { root: carousel, rootMargin: '0px 25%', threshold: 0.3 });
     carousel.querySelectorAll('[data-city-id], [data-next-station]').forEach(card => observer.observe(card));
     return () => observer.disconnect();
@@ -1812,6 +1826,7 @@ export default function JourneyApp() {
   }, []);
 
   const openCity = (cityId: string) => {
+    void CityRoutesView.preload();
     setRouteSuggestionSource(null);
     setSelectedRouteId(null); setRouteCityId(cityId);
   };
@@ -2054,6 +2069,7 @@ export default function JourneyApp() {
     setNotice(`继续${currentCity.name}旅程`);
   };
   const selectPrimaryTab = (tab: PrimaryTab) => {
+    if (tab === 'activity') void EventsTab.preload();
     setActiveTab(tab);
     dispatch({ type: 'NAVIGATE', page: tab === 'world' ? 'map' : 'home' });
   };
@@ -2082,6 +2098,14 @@ export default function JourneyApp() {
     setMileageRoute({ route, image: card.image, entry, modeId: mode?.id });
   };
   const openLegacyFeature = (feature: LegacyFeature) => {
+    // Download during the previous screen's exit, before AnimatePresence mounts the next one.
+    const screen = {
+      community: CommunityView, level: JourneyLevelView, onlineSupport: OnlineSupportView,
+      firstCityRewards: FirstCityRewardsView, hundredCities: HundredCitiesView,
+      medalLottery: MedalLotteryView, weekendMedley: WeekendMedleyView,
+      teamRelay: puzzleDemo ? MileageTeamView : TeamRelayView, leaderboard: null,
+    }[feature];
+    void screen?.preload();
     firstCityReturnRef.current = false;
     firstCityPreviewTaskRef.current = null;
     setLegacyFeature(feature);

@@ -196,15 +196,15 @@ function DailyRewards({ tasks, onClaim, onToast }: Pick<Props, 'tasks' | 'onClai
   </section>;
 }
 
-function PostContent({ post }: { post: CommunityPost }) {
+function PostContent({ post, preview = false }: { post: CommunityPost; preview?: boolean }) {
   const scene = post.image ? scenes.get(post.image) : undefined;
-  const photo = post.photo ?? (scene && runSceneImage(scene));
+  const photo = post.photo ?? (scene && runSceneImage(scene, preview ? 'card' : 'cover'));
   return <>
     {post.title && <strong className={styles.title}>{post.title}</strong>}
     <span className={styles.text}>
       {post.text.split(/(#[^#\n]+#|#[^#\s]+)/g).map((part, index) => index % 2 ? <span className={styles.topic} key={index}>{part}</span> : part)}
     </span>
-    {photo && <img className={styles.photo} data-upload={!!post.photo} src={photo} loading="lazy"
+    {photo && <img className={styles.photo} data-upload={!!post.photo} src={photo} loading={preview ? 'lazy' : 'eager'} decoding="async"
       alt={scene?.title ?? '帖子配图'} />}
   </>;
 }
@@ -465,7 +465,7 @@ export default function CommunityView({ tasks, onComplete, onClaim, onBack, onTo
           <article key={post.id} className={styles.post} aria-label={`${post.author}的帖子`}>
             <Author item={post} />
             <button type="button" className={styles.openPost} onClick={() => setScreen({ postId: post.id, replies: false })}>
-              <PostContent post={post} />
+              <PostContent post={post} preview />
             </button>
             <Actions post={post} onLike={toggleLike} onDiscuss={() => setScreen({ postId: post.id, replies: true })} />
           </article>
