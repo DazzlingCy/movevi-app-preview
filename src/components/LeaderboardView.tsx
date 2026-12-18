@@ -97,7 +97,7 @@ export default function LeaderboardView({ onBack, currentLevel }: LeaderboardVie
               return (
                 <article className={`leaderboard-podium__item leaderboard-podium__item--${rank}`} key={user.id}>
                   {rank === 1 && <Trophy className="leaderboard-podium__trophy" aria-hidden="true" />}
-                  <div className="leaderboard-podium__avatar"><img src={user.avatar} alt="" /><b>{rank}</b></div>
+                  <div className="leaderboard-podium__avatar"><img src={user.avatar} alt="" decoding="async" /><b>{rank}</b></div>
                   <h3>{user.name}</h3>
                   <p><strong>LV.{user.level}</strong></p>
                   <i aria-hidden="true" />
@@ -111,7 +111,7 @@ export default function LeaderboardView({ onBack, currentLevel }: LeaderboardVie
             {ranking.slice(3).map((user, index) => (
               <motion.article key={user.id} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: index * 0.035 }}>
                 <b>{String(index + 4).padStart(2, '0')}</b>
-                <img src={user.avatar} alt="" />
+                <img src={user.avatar} alt="" decoding="async" loading="lazy" />
                 <div><strong>{user.name}</strong></div>
                 <p><strong>LV.{user.level}</strong></p>
               </motion.article>

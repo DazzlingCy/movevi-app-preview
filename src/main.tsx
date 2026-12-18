@@ -5,6 +5,18 @@ import './index.css';
 
 declare const __APP_VERSION__: string;
 
+// Run entirely on demand. No images or videos are downloaded by registration,
+// and only image requests are intercepted.
+if (import.meta.env.PROD && 'serviceWorker' in navigator && window.isSecureContext) {
+  const enableImageCache = () => {
+    const url = new URL('image-cache-sw.js', document.baseURI);
+    url.searchParams.set('v', __APP_VERSION__);
+    void navigator.serviceWorker.register(url, { updateViaCache: 'none' }).catch(() => {});
+  };
+  if (document.readyState === 'complete') enableImageCache();
+  else window.addEventListener('load', enableImageCache, { once: true });
+}
+
 // Older previews persisted plans. New plans live only in the current page.
 try {
   localStorage.removeItem('movevi-workout-plan-v1');

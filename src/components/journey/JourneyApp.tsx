@@ -1398,7 +1398,8 @@ function FirstCitySelectionPage({ selectedId, onSelect, onContinue }: { selected
                 onClick={() => onSelect(item.id)}
                 style={{ ...cityStyle(item), '--city-choice-index': index } as CSSProperties}
               >
-                <img src={cityImageFor(item)} alt="" aria-hidden="true" />
+                <img src={cityImageFor(item)} alt="" aria-hidden="true" decoding="async"
+                  loading={index < 4 ? 'eager' : 'lazy'} fetchPriority={index === 0 ? 'high' : 'auto'} />
                 <span className="first-city-card__shade" aria-hidden="true" />
                 <span className="first-city-card__number">{String(index + 1).padStart(2, '0')}</span>
                 {selected && <span className="first-city-card__check" aria-hidden="true"><Check /></span>}
@@ -1443,7 +1444,8 @@ function FirstJourneyIntroPage({ onStart }: { onStart: () => void }) {
         <div className="first-journey-intro__city-stack" aria-hidden="true">
           {previewCities.map((city, index) => (
             <figure key={city.id} style={{ '--intro-city-index': index } as CSSProperties}>
-              <img src={cityImageFor(city)} alt="" />
+              <img src={cityImageFor(city)} alt="" decoding="async" loading="eager"
+                fetchPriority={index === 0 ? 'high' : 'auto'} />
               <figcaption><MapPin />{city.name}</figcaption>
             </figure>
           ))}
@@ -1500,7 +1502,7 @@ function CurrentJourneyDialog({ city, completedRoutes, onContinue, onReselect }:
         </header>
 
         <div className="current-journey-card is-selected" style={cityStyle(city)}>
-          <img src={cityImageFor(city)} alt="" aria-hidden="true" />
+          <img src={cityImageFor(city)} alt="" aria-hidden="true" decoding="async" fetchPriority="high" />
           <span className="current-journey-card__shade" aria-hidden="true" />
           <span className="current-journey-card__selected"><Check />已选择</span>
           <div className="current-journey-card__copy">

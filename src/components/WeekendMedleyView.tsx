@@ -1801,6 +1801,8 @@ export default function WeekendMedleyView({
           <img
             src="https://images.unsplash.com/photo-1564507592333-c60657eea523?auto=format&fit=crop&w=1200&q=80"
             alt="historical_backdrop"
+            decoding="async"
+            fetchPriority="high"
             className="absolute inset-0 w-full h-[52vh] object-cover opacity-60 z-0"
             onError={(e) => {
               e.currentTarget.onerror = null;
@@ -1923,6 +1925,8 @@ export default function WeekendMedleyView({
                       <img 
                         src={item.image} 
                         alt={item.cityName} 
+                        decoding="async"
+                        loading="lazy"
                         className="w-12 h-12 object-cover rounded-lg shrink-0" 
                         referrerPolicy="no-referrer"
                         onError={(e) => {

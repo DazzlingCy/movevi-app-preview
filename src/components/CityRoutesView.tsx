@@ -202,7 +202,7 @@ export default function CityRoutesView({ city, cityCover, onBack, onRouteClick, 
           <h2 id={`route-group-title-${city.id}-${group.category}`}>{group.category}</h2><p>{group.routes.length} 条路线</p>
         </div>
         <div className={styles.routeRows}>
-        {group.routes.map(({ routeId, data, isCompleted, isUnlocked }) => {
+        {group.routes.map(({ routeId, data, isCompleted, isUnlocked }, index) => {
           const bundledCover = getRouteCover(city.name, routeId)?.src;
           const cover = routeItems?.[routeId - 1]?.coverImage || bundledCover;
           const numSpots = data.spots.split(/—|→/).filter(spot => spot.trim()).length;
@@ -221,7 +221,8 @@ export default function CityRoutesView({ city, cityCover, onBack, onRouteClick, 
               onClick={() => {rememberPosition();onRouteClick(routeId);}}
             >
               <span className={styles.thumbnail}>
-                <CityImage src={cover} optimizedSrc={cover === bundledCover ? resolveRecommendationCover(cover, 'list') : undefined} alt="" fallbackLabel={data.spots.split(/—|→/)[0].trim()} className={styles.routeImage} />
+                <CityImage src={cover} optimizedSrc={cover === bundledCover ? resolveRecommendationCover(cover, 'list') : undefined} alt="" fallbackLabel={data.spots.split(/—|→/)[0].trim()} className={styles.routeImage}
+                  loading={group === routeGroups[0] && index < 3 ? 'eager' : 'lazy'} />
                 <span className={styles.routeStatus}>
                   {isCompleted ? <Check size={11} /> : isUnlocked ? <LockOpen size={11} /> : <Lock size={11} />}{statusLabel}
                 </span>
