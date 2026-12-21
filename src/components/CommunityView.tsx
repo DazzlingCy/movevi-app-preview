@@ -18,7 +18,7 @@ interface Props {
 }
 
 type Screen = 'feed' | 'compose' | 'inbox' | { postId: string; replies: boolean; fromInbox?: boolean; commentId?: string };
-const feeds = ['关注', '推荐'] as const;
+const feeds = ['关注', '发现'] as const;
 type Feed = typeof feeds[number];
 const labels = { post: '发帖', like: '点赞', comment: '评论' };
 const taskIcons = { post: SquarePen, like: Heart, comment: MessageCircle };
@@ -351,7 +351,7 @@ export default function CommunityView({ tasks, onComplete, onClaim, onBack, onTo
   const { posts, messages, loading, error, reload, publish, comment, setLiked, report, markRead } = useCommunity();
   const unread = messages.filter(message => !message.read).length;
   const [screen, setScreen] = useState<Screen>('feed');
-  const [tab, setTab] = useState<Feed>('推荐');
+  const [tab, setTab] = useState<Feed>('发现');
   const following = useFollowing(onToast);
   const page = useRef<HTMLElement>(null);
   const feed = useRef<HTMLDivElement>(null);
@@ -483,7 +483,7 @@ export default function CommunityView({ tasks, onComplete, onClaim, onBack, onTo
       }} />}
     {screen === 'compose' && <CommunityComposer onClose={() => setScreen('feed')} onPublish={async (text, extras) => {
       await publish(text, extras);
-      selectFeed('推荐');
+      selectFeed('发现');
       setScreen('feed');
       await completeTask('post');
     }} />}
