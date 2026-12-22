@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { ChevronDown, RefreshCw, Route } from 'lucide-react';
 import { runSceneCover, runSceneFilm, type RunSceneArtwork } from '../journey/runSceneArtwork';
-import { warmSceneRouteImages } from '../journey/runSceneMedia';
+import { warmSceneImage, warmSceneRouteImages } from '../journey/runSceneMedia';
+import { markImageReady } from '../journey/imageLoading';
 import { getNextRunScenePreviewEntries, RUN_SCENE_SIDEBAR_TAGS } from '../journey/runSceneTags';
 import { getSceneContentRoute, runSceneImage, type RunSceneMode, type SceneContent } from '../journey/runScenes';
 import type { JourneyRoute } from '../journey/types';
@@ -133,7 +134,10 @@ export function SceneRouteButton({ entry, route, priority, previous, isNew, show
   const name = route.name.replace(/\s*·\s*/g, ' ');
   return (
     <button className={styles.sceneCard} type="button" aria-label={showMetrics ? `${name}，${route.distanceKm} 公里，${route.durationMinutes} 分钟` : name}
-      aria-description={isNew ? '本次刷新换入的路线' : undefined} onClick={onClick}>
+      aria-description={isNew ? '本次刷新换入的路线' : undefined} onClick={() => {
+        void warmSceneImage(runSceneImage(entry), 'high');
+        onClick();
+      }}>
       <span className={styles.sceneCardFaces}>
         {previous && <SceneRouteCover {...previous} previous showMetrics={showMetrics} />}
         <SceneRouteCover entry={entry} route={route} priority={priority} isNew={isNew} showMetrics={showMetrics} />
@@ -160,6 +164,7 @@ function SceneRouteCover({ entry, route, priority = false, previous = false, isN
       <Route className={styles.coverPlaceholder} size={28} aria-hidden="true" />
       {failedSrc !== src && (
         <img className={styles.image} src={src} alt="" decoding="async" draggable={false}
+          onLoad={() => markImageReady(src)}
           onError={() => setFailedSrc(src)} loading={priority || previous ? 'eager' : 'lazy'} fetchPriority={priority ? 'auto' : 'low'} />
       )}
       <strong className={styles.sceneRouteName} data-long={name.length >= 8 || undefined}>{name}</strong>

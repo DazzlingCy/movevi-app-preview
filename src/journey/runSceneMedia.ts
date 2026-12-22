@@ -1,5 +1,6 @@
 import { runSceneFilm, type RunSceneArtwork } from './runSceneArtwork';
 import { runSceneImage, type SceneContent } from './runScenes';
+import { markImageReady } from './imageLoading';
 
 // Keep the original URLs and bytes: the browser can reuse the very same
 // response when the real image mounts rather than downloading a new variant.
@@ -12,7 +13,8 @@ export function warmSceneImage(src: string, priority: WarmPriority = 'low'): Pro
   if (typeof Image === 'undefined' || !src) return Promise.resolve(false);
   const existing = images.get(src);
   if (existing) {
-    if (priority !== 'low') existing.image.fetchPriority = priority;
+    const ranks = { low: 0, auto: 1, high: 2 } as const;
+    if (ranks[priority] > (ranks[existing.image.fetchPriority as WarmPriority] ?? 0)) existing.image.fetchPriority = priority;
     images.delete(src);
     images.set(src, existing);
     return existing.ready;
@@ -21,8 +23,10 @@ export function warmSceneImage(src: string, priority: WarmPriority = 'low'): Pro
   const image = new Image();
   image.decoding = 'async';
   image.fetchPriority = priority;
+  image.referrerPolicy = 'no-referrer';
   const ready = new Promise<boolean>(resolve => {
     image.onload = () => {
+      markImageReady(src);
       // Decode off the critical rendering path, retaining a bounded set of
       // decoded images for quick returns to the picker and recent routes.
       if (typeof image.decode === 'function') void image.decode().then(() => resolve(true), () => resolve(image.naturalWidth > 0));

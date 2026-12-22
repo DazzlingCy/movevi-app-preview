@@ -1,9 +1,14 @@
 // Runtime cache for bundled images only; pages, scripts, API calls and videos
 // always keep their usual network/update behaviour.
 const prefix = 'movevi-image-cache-v1-';
-const version = new URL(self.location.href).searchParams.get('v') || 'local';
-const versionCache = prefix + version;
+const params = new URL(self.location.href).searchParams;
+// A code-only release must not invalidate hundreds of unchanged pictures.
+const version = params.get('media') || params.get('v') || 'local';
+const thumbCache = prefix + version + '-thumb';
+const fullCache = prefix + version + '-full';
 const imagePath = /\.(?:avif|webp|png|jpe?g|gif|svg|ico)$/i;
+const thumbPath = /^images\/(?:cities\/grid|recommendations\/(?:thumbnail|list)|run-scenes\/(?:cards|thumbnails|mode-covers))\//;
+const inFlight = new Map();
 
 self.addEventListener('install', event => {
   event.waitUntil(self.skipWaiting());
@@ -12,7 +17,7 @@ self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     try {
       const names = await caches.keys();
-      await Promise.all(names.filter(name => name.startsWith(prefix) && name !== versionCache)
+      await Promise.all(names.filter(name => name.startsWith(prefix) && name !== thumbCache && name !== fullCache)
         .map(name => caches.delete(name)));
     } catch {
       // Cache storage can be disabled or full; normal network loading is enough.
@@ -21,10 +26,10 @@ self.addEventListener('activate', event => {
   })());
 });
 
-async function cacheImage(request) {
+async function cacheImage(request, thumbnail) {
   let cache;
   try {
-    cache = await caches.open(versionCache);
+    cache = await caches.open(thumbnail ? thumbCache : fullCache);
     const hit = await cache.match(request);
     if (hit) return { response: hit };
   } catch {
@@ -39,13 +44,28 @@ async function cacheImage(request) {
     try {
       await cache.put(request, copy);
       const keys = await cache.keys();
-      const limit = 180;
+      // Keep inexpensive list images separate from high-resolution covers.
+      const limit = thumbnail ? 320 : 100;
       await Promise.all(keys.slice(0, Math.max(0, keys.length - limit)).map(key => cache.delete(key)));
     } catch {
       // Storage limits must never prevent rendering a downloaded image.
     }
   })();
   return { response, save };
+}
+
+function getImageJob(request, thumbnail) {
+  const key = request.url;
+  const existing = inFlight.get(key);
+  if (existing) return existing;
+  const job = cacheImage(request, thumbnail);
+  inFlight.set(key, job);
+  // Concurrent preloads and image elements reuse one response until it is
+  // stored, even when the HTTP cache is cold.
+  void job.then(result => result.save).catch(() => {}).finally(() => {
+    if (inFlight.get(key) === job) inFlight.delete(key);
+  });
+  return job;
 }
 
 self.addEventListener('fetch', event => {
@@ -58,8 +78,8 @@ self.addEventListener('fetch', event => {
   if (!imagePath.test(path)) return;
   const scenePoster = path.startsWith('video/run-scenes/') && path.endsWith('.webp');
   if (!scenePoster && !path.startsWith('images/') && !path.startsWith('globe/') && path.includes('/')) return;
-  const job = cacheImage(request);
-  event.respondWith(job.then(result => result.response));
+  const job = getImageJob(request, thumbPath.test(path));
+  event.respondWith(job.then(result => result.response.clone()));
   // Do not wait for the full body to be stored before displaying the image.
   event.waitUntil(job.then(result => result.save).catch(() => {}));
 });

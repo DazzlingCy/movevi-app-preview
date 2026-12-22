@@ -15,6 +15,8 @@
         const cover = document.createElement('link');
         cover.rel = 'preload';
         cover.as = 'image';
+        cover.fetchPriority = 'high';
+        cover.referrerPolicy = 'no-referrer';
         cover.href = '%BASE_URL%images/cities/cover/65f540eb13d5aacc3156.webp';
         document.head.append(cover);
         const map = document.createElement('link');

@@ -15,6 +15,7 @@ interface RouteDetailViewProps {
   cityId: string;
   routeIndex: number;
   image: string;
+  previewImage?: string;
   routeOverride?: CityRouteListItem;
   exampleRoute?: boolean;
   collectionIntent?: 'review' | 'collect';
@@ -45,7 +46,7 @@ function renderCommentEntry(comment: RouteComment, index: number) {
   );
 }
 
-export default function RouteDetailView({ cityId, routeIndex, image, routeOverride, exampleRoute = false, collectionIntent, unselectedCityName, currentJourney, onContinueJourney, onBack, chooseSpeed = false, smartSpeedDescription, workoutTarget, onStart }: RouteDetailViewProps) {
+export default function RouteDetailView({ cityId, routeIndex, image, previewImage, routeOverride, exampleRoute = false, collectionIntent, unselectedCityName, currentJourney, onContinueJourney, onBack, chooseSpeed = false, smartSpeedDescription, workoutTarget, onStart }: RouteDetailViewProps) {
   const activity = workoutTarget?.activity === 'walk' ? '步行' : '跑步';
   const routeData = routeOverride ?? getRouteData(cityId, routeIndex);
   const isLocked = routeOverride?.isUnlocked === false && !routeOverride?.isCompleted;
@@ -88,7 +89,9 @@ export default function RouteDetailView({ cityId, routeIndex, image, routeOverri
           </button>
         </StickyHeroNav>
         <header className={styles.hero}>
-          <CityImage src={routeOverride?.coverImage || image} optimizedSrc={resolveRecommendationCover(routeOverride?.coverImage, 'feature')} alt="" fallbackLabel={routeData.title} className={styles.heroImage} loading="eager" fetchPriority="high" />
+          <CityImage src={routeOverride?.coverImage || image} optimizedSrc={resolveRecommendationCover(routeOverride?.coverImage, 'feature')}
+            previewSrc={previewImage ?? resolveRecommendationCover(routeOverride?.coverImage, 'list')}
+            alt="" fallbackLabel={routeData.title} className={styles.heroImage} loading="eager" fetchPriority="high" />
           <div className={styles.heroShade} />
           <div className={styles.heroContent}>
             {workoutTarget && (
