@@ -1,4 +1,5 @@
-import { getJourneyCity } from './data';
+import { getJourneyCity, getJourneyDestination } from './data';
+import { getCityRouteSequence } from './routeList';
 import { createDemoJourneyState, createPrototypeJourneyState } from './state';
 import type { JourneyState } from './types';
 
@@ -28,13 +29,25 @@ export function isFirstCityRewardClaim(record: FirstCityRewardClaim) {
 }
 export const emptyFirstCityRewards = (): FirstCityRewardsState => ({ version:1, firstCityId:null, completedRouteIds:[], achievedTaskIds:[], claims:[] });
 
+// Old journeys may be bound to a second city in the same country. Transfer only
+// valid routes, by their position in the visible list, without granting any tasks.
+function resolveFirstCityProgress(cityId: unknown, routeIds: unknown) {
+  if (typeof cityId !== 'string') return;
+  const original = getJourneyCity(cityId);
+  const city = getJourneyDestination(cityId);
+  if (!original || !city) return;
+  const completed = new Set(Array.isArray(routeIds) ? routeIds : []);
+  const source = getCityRouteSequence(original);
+  const target = original.id === city.id ? source : getCityRouteSequence(city);
+  const completedRouteIds = target.filter((_, index) => completed.has(source[index]?.id)).map(route => route.id);
+  return { city, completedRouteIds };
+}
+
 export function readFirstCityRewards(raw: string | null): FirstCityRewardsState {
   try {
     const value = JSON.parse(raw ?? 'null');
     if (!value || value.version !== 1) return emptyFirstCityRewards();
-    const city = typeof value.firstCityId === 'string' ? getJourneyCity(value.firstCityId) : undefined;
-    const routeIds = new Set(city?.routes.map(route => route.id) ?? []);
-    const completedRouteIds = [...new Set<string>(Array.isArray(value.completedRouteIds) ? value.completedRouteIds.filter((id: unknown) => typeof id === 'string' && routeIds.has(id)) : [])];
+    const { city, completedRouteIds = [] } = resolveFirstCityProgress(value.firstCityId, value.completedRouteIds) ?? {};
     const achieved = new Set<FirstCityTaskId>(Array.isArray(value.achievedTaskIds) ? value.achievedTaskIds.filter(isTaskId) : []);
     if (!city) { achieved.delete('firstRoute'); achieved.delete('firstCity'); }
     const claimed = new Set<FirstCityTaskId>();
@@ -59,8 +72,10 @@ export function loadFirstCityRewards() {
 }
 
 export function bindFirstCity(state: FirstCityRewardsState, cityId: string, completedRouteIds: readonly string[] = []): FirstCityRewardsState {
-  if (state.firstCityId || !getJourneyCity(cityId)) return state;
-  return observeFirstCityRewards({ ...state, firstCityId:cityId }, false, cityId, completedRouteIds);
+  if (state.firstCityId) return state;
+  const progress = resolveFirstCityProgress(cityId, completedRouteIds);
+  if (!progress) return state;
+  return observeFirstCityRewards({ ...state, firstCityId:progress.city.id }, false, progress.city.id, progress.completedRouteIds);
 }
 
 export function observeFirstCityRewards(state: FirstCityRewardsState, connected: boolean, cityId: string, routeIds: readonly string[]): FirstCityRewardsState {
@@ -93,14 +108,11 @@ export function completeFirstCityRoute(state: FirstCityRewardsState, cityId: str
 
 // Restore only the bound city's saved route progress. Other prototype cities stay unchanged.
 export function restoreFirstCityJourney(saved: FirstCityRewardsState): JourneyState {
-  const city = saved.firstCityId ? getJourneyCity(saved.firstCityId) : undefined;
-  if (!city) return createDemoJourneyState();
-  const initial = createPrototypeJourneyState(city.id);
-  const completed = saved.achievedTaskIds.includes('firstCity') ? city.routes.map(route => route.id) : saved.completedRouteIds;
-  return {
-    ...initial,
-    completedRouteIdsByCity:{ ...initial.completedRouteIdsByCity, [city.id]:[...completed] },
-    revealedRouteIdsByCity:{ ...initial.revealedRouteIdsByCity, [city.id]:[...completed] },
-    completedCityIds:completed.length >= city.routes.length ? [...initial.completedCityIds, city.id] : initial.completedCityIds
-  };
+  const progress = resolveFirstCityProgress(saved.firstCityId, saved.completedRouteIds);
+  if (!progress) return createDemoJourneyState();
+  const { city } = progress;
+  const completed = saved.achievedTaskIds.includes('firstCity') ? city.routes.map(route => route.id) : progress.completedRouteIds;
+  const initial = createPrototypeJourneyState(city.id, completed);
+  if (!city.routes.length || completed.length < city.routes.length || initial.completedCityIds.includes(city.id)) return initial;
+  return { ...initial, completedCityIds:[...initial.completedCityIds, city.id] };
 }

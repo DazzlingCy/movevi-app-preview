@@ -7,6 +7,7 @@ import MedalLotterySubpage from './MedalLotterySubpage';
 import styles from './MedalLotteryView.module.css';
 
 interface MedalLotteryViewProps {
+  backLabel: string;
   balance: number;
   wins: readonly MedalDrawEntry[];
   stock: readonly number[];
@@ -80,7 +81,7 @@ function LotteryRules() {
 }
 
 export default function MedalLotteryView({
-  balance, wins, stock, availableMedals, exchangedMedals, onExchange, onBack, onGoRun, onDraw, renderEarnings,
+  backLabel, balance, wins, stock, availableMedals, exchangedMedals, onExchange, onBack, onGoRun, onDraw, renderEarnings,
 }: MedalLotteryViewProps) {
   const [toast, setToast] = useState('');
   const [result, setResult] = useState<string | null>(null);
@@ -145,7 +146,7 @@ export default function MedalLotteryView({
     <div className={styles.page}>
       <div className={styles.screen} hidden={subpage !== null} inert={result !== null || info !== null}>
         <header className={styles.nav}>
-          <button type="button" className={styles.iconButton} onClick={onBack} aria-label="返回福利">
+          <button type="button" className={styles.iconButton} onClick={onBack} aria-label={backLabel}>
             <ChevronLeft size={26} aria-hidden="true" />
           </button>
           <h1>{COIN_LOTTERY_NAME}</h1>

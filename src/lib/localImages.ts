@@ -18,6 +18,7 @@ function coverName(localPath: string) {
 
 /** Route variants are generated from the vendored route covers. */
 export function recommendationCoverPath(localPath: string, size: RouteCoverSize): string {
+  if (size === 'feature' && localPath.endsWith('.webp')) return localPath;
   return `images/recommendations/${size}/${coverName(localPath)}.webp`;
 }
 
@@ -27,6 +28,7 @@ export function resolveRecommendationCover(src: string | undefined, size: RouteC
 }
 
 export function cityCoverPath(localPath: string, size: CityCoverSize): string {
+  if (size !== 'grid' && localPath.endsWith('.webp')) return localPath;
   return `images/cities/${size}/${coverName(localPath)}.webp`;
 }
 

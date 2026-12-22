@@ -219,6 +219,18 @@ body:has(.stickyWallet):not(:has(.earningsPage)) { --ios-status-color: #faf0d9; 
 .benefitCopy strong { font-size: 14px; font-weight: 700; }
 .benefitCopy small { color: var(--benefits-muted); font-size: 11px; line-height: 1.4; }
 .benefitChevron { color: var(--benefits-muted); }
+.benefitLink.lotteryEntry {
+  width: calc(100% + 12px);
+  margin: 10px -6px 3px;
+  padding-inline: 6px;
+  border-radius: 12px;
+  background: linear-gradient(105deg, #fff0d1, #fff8e9 68%, #fff3d9);
+  box-shadow: inset 0 0 0 1px #b975101a;
+}
+.lotteryEntry .benefitCopy strong { color: #85380c; }
+.lotteryEntry .benefitChevron { color: #994209; }
+.lotteryEntry:active { background: #ffe6b2; }
+.benefitList li:has(.lotteryEntry) + li::before { display: none; }
 .footer { display: flex; justify-content: center; margin: 0; }
 .footer button { display: inline-flex; align-items: center; gap: 3px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--benefits-accent); font-size: 12px; font-weight: 650; }
 .earningsPage { position: absolute; inset: 0; z-index: 3; padding-bottom: max(20px, env(safe-area-inset-bottom)); }

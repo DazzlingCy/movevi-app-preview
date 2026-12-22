@@ -1,6 +1,6 @@
 import StickyHeroNav from './StickyHeroNav';
 import { useId, useRef, useState } from 'react';
-import { Play, ChevronLeft, MessageCircle, MapPin, AlignLeft, X, Lock, UserRound, Timer } from 'lucide-react';
+import { Play, ChevronLeft, MessageCircle, MapPin, AlignLeft, X, Lock, UserRound, Timer, Navigation } from 'lucide-react';
 import { getRouteData } from '../data/cities';
 import { resolveRecommendationCover } from '../lib/localImages';
 import type { RunSpeed, WorkoutTarget } from '../journey/runSpeed';
@@ -60,6 +60,7 @@ export default function RouteDetailView({ cityId, routeIndex, image, routeOverri
   const cityUnlockOpen = showCityUnlock && !!unselectedCityName;
   const dialogOpen = showComments || cityUnlockOpen || showSpeedPicker;
   const journeyComplete = !!currentJourney && currentJourney.total > 0 && currentJourney.completed >= currentJourney.total;
+  const selectDestination = journeyComplete && unselectedCityName ? onContinueJourney : undefined;
   const journeyRemaining = currentJourney ? Math.max(0, currentJourney.total - currentJourney.completed) : 0;
   const closeCityUnlock = () => {
     setShowCityUnlock(false);
@@ -151,16 +152,18 @@ export default function RouteDetailView({ cityId, routeIndex, image, routeOverri
         <button type="button" className={styles.commentButton} onClick={() => setShowComments(true)} aria-haspopup="dialog">
           <MessageCircle size={21} aria-hidden="true" /><span>评论</span>
         </button>
-        <button ref={startActionRef} type="button" disabled={isLocked && !unselectedCityName} data-unselected-city={!!unselectedCityName}
-          aria-haspopup={unselectedCityName || chooseSpeed ? 'dialog' : undefined}
+        <button ref={startActionRef} type="button" disabled={isLocked && !unselectedCityName} data-unselected-city={!!unselectedCityName && !selectDestination}
+          aria-haspopup={!selectDestination && (unselectedCityName || chooseSpeed) ? 'dialog' : undefined}
           onClick={() => {
-            if (unselectedCityName) setShowCityUnlock(true);
+            if (selectDestination) selectDestination();
+            else if (unselectedCityName) setShowCityUnlock(true);
             else if (!isLocked && chooseSpeed) setShowSpeedPicker(true);
             else if (!isLocked) onStart();
           }}
           className={styles.startButton} title={!unselectedCityName && isLocked ? '完成前序路线后解锁' : undefined}>
-          {unselectedCityName || isLocked ? <Lock size={18} aria-hidden="true" /> : <Play size={18} fill="currentColor" aria-hidden="true" />}
-          {unselectedCityName ? '未选择城市' : isLocked ? '未解锁 · 暂不能开始' : collectionIntent === 'collect' ? '开始收集' : collectionIntent === 'review' ? '再跑一次' : `开始${activity}`}
+          {selectDestination ? <><Navigation size={18} aria-hidden="true" />选为下一站</> : unselectedCityName || isLocked
+            ? <><Lock size={18} aria-hidden="true" />{unselectedCityName ? '未选择城市' : '未解锁 · 暂不能开始'}</>
+            : <><Play size={18} fill="currentColor" aria-hidden="true" />{collectionIntent === 'collect' ? '开始收集' : collectionIntent === 'review' ? '再跑一次' : `开始${activity}`}</>}
         </button>
       </footer>
 

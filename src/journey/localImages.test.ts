@@ -4,6 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { LOCAL_IMAGE_MANIFEST } from '../data/localImageManifest';
 import { ROUTE_COVERS } from '../data/routeCovers';
+import { CITY_PHOTOS } from '../data/additionalPhotos';
 import { CITIES } from '../data/cities';
 import { getRouteRunners } from '../data/routeRunners';
 import { runSceneImage } from './runScenes';
@@ -11,7 +12,10 @@ import { cityCoverPath, recommendationCoverPath, resolveLocalImage } from '../li
 
 const app = readFileSync(resolve('src/components/journey/JourneyApp.tsx'), 'utf8');
 const cityBlock = app.match(/const JOURNEY_CITY_IMAGES[^=]*= ([\s\S]*?);/)![1];
-const homeCityUrls = [...cityBlock.matchAll(/https:\/\/[^']+/g)].map(match => match[0]);
+const homeCityUrls = [
+  ...[...cityBlock.matchAll(/https:\/\/[^']+/g)].map(match => match[0]),
+  ...Object.values(CITY_PHOTOS).map(photos => photos[0].src),
+];
 
 function assertWebp(file: string) {
   const bytes = readFileSync(resolve('public', file));

@@ -111,6 +111,52 @@ test('a different first selected city stays bound and does not inherit its prese
   assert.strictEqual(bindFirstCity(saved, 'tokyo', routes), saved);
 });
 
+test('legacy first cities transfer valid progress in display order to the sole destination in each country', () => {
+  for (const [previous, current] of [
+    ['shanghai', 'beijing'], ['hangzhou', 'beijing'], ['xian', 'beijing'], ['los-angeles', 'new-york'],
+  ]) {
+    const oldRoutes = getCityRouteSequence(getJourneyCity(previous)!).map(route => route.id);
+    const newRoutes = getCityRouteSequence(getJourneyCity(current)!).map(route => route.id);
+    const completedRouteIds = [...oldRoutes.slice(0, 3), oldRoutes[1], oldRoutes[5], newRoutes[3], 'unknown'];
+    const legacy = { ...emptyFirstCityRewards(), firstCityId:previous, completedRouteIds };
+    const saved = readFirstCityRewards(JSON.stringify(legacy));
+    assert.equal(saved.firstCityId, current);
+    assert.deepEqual(saved.completedRouteIds, [...newRoutes.slice(0, 3), newRoutes[5]]);
+    assert.deepEqual(saved.achievedTaskIds, []);
+    assert.deepEqual(readFirstCityRewards(JSON.stringify(saved)), saved);
+    assert.deepEqual(bindFirstCity(emptyFirstCityRewards(), previous, completedRouteIds), saved);
+    const journey = restoreFirstCityJourney(legacy);
+    assert.deepEqual(journey, restoreFirstCityJourney(saved));
+    assert.equal(journey.currentCityId, current);
+    assert.ok(!journey.completedCityIds.includes(current));
+    assert.ok(!(previous in journey.completedRouteIdsByCity));
+    const spots = getJourneyCity(current)!.routes.filter(route => saved.completedRouteIds.includes(route.id))
+      .flatMap(route => route.landmarks.map(landmark => `${current}:${landmark}`));
+    assert.deepEqual(new Set(journey.discoveredSpotKeys.filter(key => key.startsWith(`${current}:`))), new Set(spots));
+    assert.deepEqual(journey.completedRouteIdsByCity[current], saved.completedRouteIds);
+    assert.deepEqual(journey.revealedRouteIdsByCity[current], saved.completedRouteIds);
+    assert.equal(getRouteStatus(journey, current, newRoutes[3]), 'discoverable');
+    assert.equal(getRouteStatus(journey, current, newRoutes[4]), 'locked');
+  }
+});
+
+test('a migrated first city keeps previous claims even when the old route list is missing', () => {
+  const firstRoute = claimFirstCityReward({ ...emptyFirstCityRewards(), achievedTaskIds:['firstRoute'] }, 'firstRoute', now).claim!;
+  const firstCity = { taskId:'firstCity', amountCents:260, claimedAt:new Date(now).toISOString() };
+  const saved = readFirstCityRewards(JSON.stringify({
+    ...emptyFirstCityRewards(), firstCityId:'shanghai', claims:[firstRoute, firstRoute, firstCity, firstCity],
+  }));
+  assert.equal(saved.firstCityId, 'beijing');
+  assert.equal(saved.claims.length, 2);
+  assert.deepEqual(saved.claims[0], firstRoute);
+  assert.deepEqual(readFirstCityRewards(JSON.stringify(saved)), saved);
+  assert.equal(claimFirstCityReward(saved, 'firstRoute', now + 1).success, false);
+  assert.equal(claimFirstCityReward(saved, 'firstCity', now + 1).success, false);
+  const restored = restoreFirstCityJourney(saved);
+  assert.equal(restored.completedCityIds.filter(id => id === 'beijing').length, 1);
+  assert.equal(restored.completedRouteIdsByCity.beijing.length, getJourneyCity('beijing')!.routes.length);
+});
+
 test('bad storage and tampered amounts cannot create extra rewards', () => {
   assert.deepEqual(readFirstCityRewards('broken'), emptyFirstCityRewards());
   const source = observeFirstCityRewards(bindFirstCity(emptyFirstCityRewards(), 'tokyo', routes), true, 'tokyo', routes);

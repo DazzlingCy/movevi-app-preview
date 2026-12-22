@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type CSSProperties } from 'react';
-import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, Coins, Footprints, Gift, Globe2, Route, Sparkle, Users, Wallet, X } from 'lucide-react';
+import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, Coins, Footprints, Globe2, Route, Sparkle, Users, Wallet, X } from 'lucide-react';
 import { COINS_PER_CENT, COINS_PER_YUAN, DAILY_COIN_CAP, MAX_WITHDRAWAL_CENTS, MILEAGE_REWARDS, ROUTE_REWARDS, STARTER_COIN_REWARDS, WITHDRAWAL_TIERS, cashChange, coinChange, formatCashValue, parseWithdrawalCents, quoteCashExchange, type CoinEntry, type CoinTrack, type WithdrawalTier } from '../journey/coinRewards';
 import { COIN_LOTTERY_NAME, COINS_PER_LANDMARK_MEDAL, MEDAL_LOTTERY_DRAW_COST, medalPrizeCents } from '../journey/medalLottery';
 import { MILEAGE_TEAM_NAME, MILEAGE_TEAM_TIERS } from '../journey/mileageTeams';
@@ -17,7 +17,7 @@ interface BenefitsActions {
   onSelectHundredCities: () => void;
 }
 
-type EventsTabProps = { rewards: ReturnType<typeof useCoinRewards>; onToast: (message: string) => void; cityRelayPreview?: boolean } & (
+type EventsTabProps = { rewards: ReturnType<typeof useCoinRewards>; onToast: (message: string) => void; cityRelayPreview?: boolean; covered?: boolean } & (
   (BenefitsActions & { onBackToLottery?: never })
   | ({ onBackToLottery: () => void } & Partial<Record<keyof BenefitsActions, never>>)
 );
@@ -158,7 +158,7 @@ function RewardHistory({ ledger, showCash, showExamples }: { ledger: CoinEntry[]
   );
 }
 
-export default function EventsTab({ rewards, onRun, onToast, onSelectMedalLottery, onSelectTeamRelay, onSelectHundredCities, onBackToLottery, cityRelayPreview = false }: EventsTabProps) {
+export default function EventsTab({ rewards, onRun, onToast, onSelectMedalLottery, onSelectTeamRelay, onSelectHundredCities, onBackToLottery, cityRelayPreview = false, covered = false }: EventsTabProps) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [historyTab, setHistoryTab] = useState<HistoryTab | null>(null);
   const [earningsOpen, setEarningsOpen] = useState(false);
@@ -191,7 +191,6 @@ export default function EventsTab({ rewards, onRun, onToast, onSelectMedalLotter
   const [withdrawn, setWithdrawn] = useState(false);
   const headingId = useId();
   const activities = [
-    { name: COIN_LOTTERY_NAME, description: '勋章兑金币，金币抽现金红包', icon: Gift, theme: 'gold', select: onSelectMedalLottery },
     { name: '百人百城计划', description: '打卡全球城市，圆梦旅行大奖', icon: Globe2, theme: 'red', select: onSelectHundredCities },
     { name: cityRelayPreview ? MILEAGE_TEAM_NAME : '环球搭子小队', description: cityRelayPreview ? `组队跑步达标，每人最高领 ${maxMileageTeamReward} 金币` : '双人异步解锁，金币翻倍', icon: Users, theme: 'sand', select: onSelectTeamRelay, hidden: false },
   ].filter(activity => !activity.hidden);
@@ -342,7 +341,7 @@ export default function EventsTab({ rewards, onRun, onToast, onSelectMedalLotter
 
   return (
     <>
-      {!onBackToLottery && <main className={styles.page} id={earningsOpen || historyTab ? undefined : 'main-content'} aria-label="福利" inert={earningsOpen || !!historyTab || rulesOpen || !!claimedReward || !!exchangeDraft}
+      {!onBackToLottery && <main className={styles.page} id={covered || earningsOpen || historyTab ? undefined : 'main-content'} aria-label="福利" inert={covered || earningsOpen || !!historyTab || rulesOpen || !!claimedReward || !!exchangeDraft}
         onScroll={event => setCompact(event.currentTarget.scrollTop >= (walletRef.current?.offsetHeight ?? Infinity))}>
         <div className={styles.stickyAnchor}>
           {compact && <div className={styles.stickyWallet}>
@@ -401,6 +400,16 @@ export default function EventsTab({ rewards, onRun, onToast, onSelectMedalLotter
           <section className={styles.more} aria-labelledby="more-benefits-title">
             <h2 id="more-benefits-title">更多福利</h2>
             <ul className={styles.benefitList}>
+              <li>
+                <button type="button" className={`${styles.benefitLink} ${styles.lotteryEntry}`} onClick={onSelectMedalLottery}>
+                  <img src={`${import.meta.env.BASE_URL}images/welfare/lottery-wheel.svg`} width={32} height={32} alt="" />
+                  <span className={styles.benefitCopy}>
+                    <strong>{COIN_LOTTERY_NAME}</strong>
+                    <small>勋章兑金币，抽现金红包</small>
+                  </span>
+                  <ChevronRight className={styles.benefitChevron} size={16} aria-hidden="true" />
+                </button>
+              </li>
               {activities.map(({ name, description, icon: Icon, theme, select }) => (
                 <li key={name}>
                   <button type="button" className={styles.benefitLink} onClick={select}>

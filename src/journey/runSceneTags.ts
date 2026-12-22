@@ -1,6 +1,6 @@
 import { LOCAL_IMAGE_MANIFEST } from '../data/localImageManifest';
 import { getRouteCover } from '../data/routeCovers';
-import { hasPublishedCityRoutes, JOURNEY_CITIES } from './data';
+import { hasPublishedCityRoutes, JOURNEY_ROUTE_LIBRARY } from './data';
 import type { RunSceneArtwork } from './runSceneArtwork';
 import { getSceneContentRoute, RUN_SCENES, type RunScene, type RunSceneMode, type SceneContent } from './runScenes';
 
@@ -177,7 +177,7 @@ const previewPool = sceneRoutes.flatMap(({ scene, entry }) =>
 );
 const previewBatchSize = 6;
 const sceneRouteIds = new Set(sceneRoutes.map(({ route }) => route.id));
-const publishedRouteEntries = JOURNEY_CITIES.filter(city => hasPublishedCityRoutes(city.id)).flatMap(city => city.routes.flatMap(route => {
+const publishedRouteEntries = JOURNEY_ROUTE_LIBRARY.filter(city => hasPublishedCityRoutes(city.id)).flatMap(city => city.routes.flatMap(route => {
   const coverImage = getRouteCover(city.name, route.order)?.src;
   if (!coverImage || !LOCAL_IMAGE_MANIFEST[coverImage] || sceneRouteIds.has(route.id)) return [];
   return [{ image: route.id, title: city.name, cityId: city.id, routeId: route.id, coverImage }];

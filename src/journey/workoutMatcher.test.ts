@@ -97,7 +97,11 @@ test('respects exclusions and abstains for unrelated queries', () => {
   const result = matches('不要爬坡，想去森林慢跑半个小时');
   assert.equal(result.modeId, undefined);
   assert.equal(result.minutes, 30);
-  assert.ok(result.routes.every(route => !route.landmarks.join('').includes('坡')));
+  // The last character of 吉隆坡, 科伦坡 and 新加坡 is part of a place name.
+  for (const route of result.routes) {
+    assert.doesNotMatch(route.landmarks.join(' ').replace(/吉隆坡|科伦坡|新加坡/g, ''), /坡/);
+  }
+  assert.equal(matches('不要爬坡，想去吉隆坡森林生态公园').routes[0].cityId, 'kuala-lumpur');
   assert.ok(matches('想跑步，不去巴黎').routes.every(route => route.cityId !== 'paris'));
   for (const query of ['', '  ', '今天天气怎么样', '我想游泳十分钟', '篮球训练']) {
     assert.deepEqual(matchWorkout(query).entries, [], query);
