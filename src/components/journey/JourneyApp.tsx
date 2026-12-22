@@ -1,5 +1,5 @@
 import { periodOpen, weekendPeriod } from '../../journey/weekendRelay';
-import { Fragment, lazy, memo, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ComponentProps, type CSSProperties, type PointerEvent } from 'react';
+import { Fragment, lazy, memo, startTransition, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ComponentProps, type CSSProperties, type PointerEvent, type RefObject } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight, BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, CircleHelp, ClipboardList,
@@ -38,6 +38,7 @@ import { getHomeCityAccess, getHomeCityList } from '../../journey/homeCities';
 import { getCityRunners } from '../../journey/cityRunners';
 import { DailyGoalEditor, RunIcon } from './HomeRunElements';
 import WorldMap, { type WorldMapHandle } from './WorldMap';
+import type { MapView } from './useMapNavigation';
 import { useCityRail } from './useCityRail';
 import { useVisibleCityCovers } from './useVisibleCityCovers';
 import { useDailyExercise } from '../../journey/useDailyExercise';
@@ -233,6 +234,7 @@ type HomeOverview = { filter: CityContinentFilter; scrollTop?: number };
 
 interface HomePageProps extends HomeControlsProps {
   state: JourneyState;
+  mapView: RefObject<MapView | null>;
   covered: boolean;
   city: JourneyCity;
   overview: HomeOverview | null;
@@ -347,35 +349,39 @@ const JourneyCard = memo(function JourneyCard({ state, city, onRoutes, selected,
   const count = getCompletedRouteIds(state, city.id).length;
   const finished = state.completedCityIds.includes(city.id);
   const release = getCityRouteReleaseDate(city.id);
+  const showStart = selected && current && !finished && !release;
+  const openRoutes = () => onRoutes(city.id);
   const status = release ? '即将开放' : finished ? '已完成' : current ? '当前目的地' : locked ? '未解锁' : '可选下一站';
   const StatusIcon = release ? Clock3 : current ? MapPin : locked ? LockKeyhole : Navigation;
   const runners = getCityRunners(city.id).label;
-  const action = release ? '即将开放' : finished ? '查看旅程' : current ? '开始跑步' : '查看路线';
+  const action = release ? '即将开放' : finished ? '查看旅程' : '查看路线';
   const detail = release ? `${release}开放` : current || finished
     ? `${count}/${city.routes.length} 条路线`
     : `${city.routes.length} 条路线`;
 
   return (
-    <button className={homeStyles.card} type="button" data-home-city={city.id} data-locked={locked || undefined}
+    <div className={homeStyles.card} data-home-city={city.id} data-locked={locked || undefined}
       data-selected={selected || undefined} data-current={current || undefined} data-finished={finished || undefined}
-      aria-label={`${city.name}，${city.countryName}，${status}，${detail}，${runners}${release ? '' : '，' + action}`}
-      disabled={!!release} onClick={() => onRoutes(city.id)}>
+      data-upcoming={!!release || undefined}>
+      <button type="button" className={homeStyles.cardLink} disabled={!!release} onClick={openRoutes}
+        aria-label={`${city.name}，${city.countryName}，${status}，${detail}${release ? '' : '，' + runners + '，' + action}`} />
       {coverMode !== 'none' && <CityImage className={homeStyles.backdrop} src={cityImageFor(city)}
         optimizedSrc={useFull ? full : preview} previewSrc={useFull ? preview : undefined}
         alt="" loading={useFull ? 'eager' : 'lazy'} fetchPriority={selected ? 'high' : 'low'}
         onImageReady={url => { if (url === full) setFullLoaded(true); }} />}
-      <span className={homeStyles.status}>
+      <span className={homeStyles.status} aria-hidden="true">
         {finished ? '已完成' : <><StatusIcon aria-hidden="true" />{current && '当前目的地'}</>}
       </span>
       {isNew && <span className={homeStyles.new}>NEW</span>}
-      <span className={homeStyles.caption}>
+      <span className={homeStyles.caption} aria-hidden="true">
         <span className={homeStyles.cityName}>
           <strong data-long={city.name.length > 3 || undefined} data-compact={city.name.length >= 6 || undefined}>{city.name}</strong>
           <small>{city.countryName}</small>
+          {showStart && <ChevronRight aria-hidden="true" />}
         </span>
         <span className={homeStyles.meta}>
           <span>{detail}</span>
-          <span className={homeStyles.runners}><UsersRound aria-hidden="true" />{runners}</span>
+          {!release && <span className={homeStyles.runners}><UsersRound aria-hidden="true" />{runners}</span>}
         </span>
         {current && !finished && (
           <span className={homeStyles.routeProgress} aria-hidden="true">
@@ -383,10 +389,16 @@ const JourneyCard = memo(function JourneyCard({ state, city, onRoutes, selected,
           </span>
         )}
       </span>
-      <span className={homeStyles.action}>
-        {current && !finished && <RunIcon />}{action}{!current && !release && <ArrowRight aria-hidden="true" />}
-      </span>
-    </button>
+      {showStart ? (
+        <button type="button" className={homeStyles.action} onClick={openRoutes}>
+          <RunIcon />开始跑步
+        </button>
+      ) : (
+        <span className={homeStyles.action} aria-hidden="true">
+          {action}{!release && <ArrowRight aria-hidden="true" />}
+        </span>
+      )}
+    </div>
   );
 });
 
@@ -407,6 +419,7 @@ const CityTile = memo(function CityTile({ city, selected, current, finished, loc
         {city.name}<small>{city.countryName}</small>
       </span>
       {finished && <span className={homeStyles.status}>已完成</span>}
+      {current && !finished && <MapPin className={homeStyles.currentPin} aria-hidden="true" />}
       {locked && <LockKeyhole aria-hidden="true" />}
       {upcoming && <Clock3 aria-hidden="true" />}
       {choosing && selected && <Navigation aria-hidden="true" />}
@@ -414,19 +427,19 @@ const CityTile = memo(function CityTile({ city, selected, current, finished, loc
   );
 });
 
-function HomePage({ state, city, covered, overview, onOverviewChange, onRoutes, onBrowseCity, onChooseNext, ...controls }: HomePageProps) {
+function HomePage({ state, city, covered, mapView, overview, onOverviewChange, onRoutes, onBrowseCity, onChooseNext, ...controls }: HomePageProps) {
   const cards = useMemo(() => getHomeCityList(state), [state]);
   const { currentCityId, completedCityIds } = state;
   const access = useMemo(() => getHomeCityAccess({ currentCityId, completedCityIds }), [currentCityId, completedCityIds]);
   const [gridSnapshot, setGridSnapshot] = useState<(HomeOverview & { cityId: string }) | null>(null);
+  const [gridReady, setGridReady] = useState(false);
   const overviewFilter = overview?.filter ?? gridSnapshot?.filter ?? '全部';
   const showGrid = overview !== null;
   const visibleCards = useMemo(() => overviewFilter !== '全部'
     ? cards.filter(item => item.continent === overviewFilter)
     : cards, [cards, overviewFilter]);
-  const currentCity = cards[0];
   const index = cards.findIndex(item => item.id === city.id);
-  const { locate, railProps, gridRef } = useCityRail(currentCity.id, city.id, onBrowseCity, controls.reduceMotion, overview);
+  const { locate, railProps, gridRef } = useCityRail(currentCityId, city.id, onBrowseCity, controls.reduceMotion, overview);
   const gridCovers = useVisibleCityCovers(gridRef, showGrid, visibleCards.map(item => item.id).join('|'));
   const lastRailIndex = useRef(index);
   useEffect(() => { if (!showGrid) lastRailIndex.current = index; }, [showGrid, index]);
@@ -434,7 +447,7 @@ function HomePage({ state, city, covered, overview, onOverviewChange, onRoutes, 
   const mapRef = useRef<WorldMapHandle>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
-  const locateCity = (id: string) => {
+  const locateCity = useCallback((id: string) => {
     if (showGrid && !visibleCards.some(item => item.id === id)) {
       // The map always covers the world. Reveal an out-of-filter pin before scrolling to it.
       onOverviewChange({ filter: '全部' });
@@ -447,16 +460,22 @@ function HomePage({ state, city, covered, overview, onOverviewChange, onRoutes, 
     if (body && body.scrollHeight > body.clientHeight) {
       body.scrollTo({ top: body.scrollHeight, behavior: controls.reduceMotion ? 'instant' : 'smooth' });
     }
-  };
+  }, [showGrid, visibleCards, onOverviewChange, onBrowseCity, locate, controls.reduceMotion]);
 
-  // Use the press before the first click to lay out the grid and start lazy
-  // thumbnail requests. Card-only visits never load the second set of covers.
+  // Prepare the tile layout in idle time. Keep image requests gated on user intent.
+  useEffect(() => {
+    if (covered || gridReady || showGrid || gridSnapshot || !window.requestIdleCallback) return;
+    const idle = window.requestIdleCallback(() => startTransition(() => setGridReady(true)));
+    return () => window.cancelIdleCallback(idle);
+  }, [covered, gridReady, showGrid, gridSnapshot]);
+
   const prepareGrid = () => {
     if (!overview && !gridSnapshot) {
-      setGridSnapshot({ filter: '全部', cityId: city.id });
+      setGridReady(true);
       const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
       if (canSpeculateSceneImages(connection)) {
-        for (const item of cards.slice(0, 3)) void warmSceneImage(resolveCityCover(cityImageSource(item), 'grid'));
+        const row = Math.floor(index / 3) * 3;
+        for (const item of cards.slice(row, row + 3)) void warmSceneImage(resolveCityCover(cityImageSource(item), 'grid'));
       }
     }
   };
@@ -482,9 +501,9 @@ function HomePage({ state, city, covered, overview, onOverviewChange, onRoutes, 
 
   return (
     <div className={`page page--home ${homeStyles.world}`} role={covered ? undefined : 'main'} id={covered ? undefined : 'main-content'}>
-      <HomeToolbar {...controls} onWorld={controls.aiActive ? controls.onWorld : () => locateCity(currentCity.id)} />
+      <HomeToolbar {...controls} onWorld={controls.aiActive ? controls.onWorld : () => mapRef.current?.recenter()} />
       <div className={homeStyles.body} ref={bodyRef} inert={covered}>
-        <WorldMap ref={mapRef} state={state} access={access} selectedId={city.id} onLocate={locateCity} reduceMotion={controls.reduceMotion} />
+        <WorldMap ref={mapRef} savedView={mapView} state={state} access={access} selectedId={city.id} onLocate={locateCity} reduceMotion={controls.reduceMotion} />
         <section className={homeStyles.sheet} aria-labelledby="home-city-title" aria-roledescription={showGrid ? undefined : '轮播'}
           data-grid={showGrid || undefined} data-reduced-motion={controls.reduceMotion || undefined}>
           <header className={homeStyles.heading}>
@@ -519,7 +538,7 @@ function HomePage({ state, city, covered, overview, onOverviewChange, onRoutes, 
             <div id={showGrid ? 'home-city-list' : undefined} role="group" inert={!showGrid}
               className={homeStyles.overviewList} ref={gridRef}
               aria-label={`城市全览，上下滑动查看${overviewFilter} ${visibleCards.length} 座城市`}>
-              {(showGrid || gridSnapshot) && visibleCards.map(item => (
+              {(gridReady || showGrid || gridSnapshot) && visibleCards.map(item => (
                 <CityTile key={item.id} city={item} selected={item.id === city.id} current={item.id === currentCityId} finished={completedCityIds.includes(item.id)}
                   locked={!onChooseNext && access.lockedCities.has(item.id)} loadCover={gridCovers.has(item.id)} onSelect={openGridRoutes} />
               ))}
@@ -851,7 +870,7 @@ function CityCompletePage({ city, completedCount, candidates, initialId, onLater
             <h1 id="next-title">选择下一站</h1>
             <span className={homeStyles.cityCount} aria-live="polite">{visible.length} 座可选</span>
           </div>
-          {filters.length > 2 && <nav className={homeStyles.filters} aria-label="按大洲筛选下一站">
+          {filters.length > 2 && <nav className={homeStyles.continents} aria-label="按大洲筛选下一站">
             {filters.map(name => (
               <button type="button" key={name} aria-pressed={continent === name} onClick={event => {
                 setContinent(name);
@@ -1308,10 +1327,11 @@ export default function JourneyApp() {
   const [firstCityChoiceId, setFirstCityChoiceId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<PrimaryTab>('home');
   const [homeCityId, setHomeCityId] = useState(state.currentCityId);
+  const homeMapView = useRef<MapView | null>(null);
   const [homeOverview, setHomeOverview] = useState<HomeOverview | null>(null);
   const [cityListOpen, setCityListOpen] = useState(false);
   const [routeCityId, setRouteCityId] = useState<string | null>(null);
-  const [routeSuggestionSource, setRouteSuggestionSource] = useState<'daily' | null>(null);
+  const [recommendationsOpen, setRecommendationsOpen] = useState(false);
   const [scenePickerOpen, setScenePickerOpen] = useState(false);
   const aiButtonRef = useRef<HTMLButtonElement>(null);
   const [aiSession, setAiWorkout] = useState<AiWorkoutSession | null>(null);
@@ -1329,7 +1349,6 @@ export default function JourneyApp() {
   const [sceneRoute, setSceneRoute] = useState<{ entry: SceneContent; route: JourneyRoute } | null>(null);
   const [mileageRoute, setMileageRoute] = useState<{ route: JourneyRoute; image: string; entry?: SceneContent; modeId?: string } | null>(null);
   const mileageScroll = useRef<{ teamId?: string; top: number }>();
-  const recommendationsOpen = routeSuggestionSource === 'daily';
   const recommendationScrollTop = useRef(0);
   const sceneScrollTop = useRef(0);
   const lastPreviewLead = useRef<string | undefined>(undefined);
@@ -1391,10 +1410,10 @@ export default function JourneyApp() {
   const candidateCities = useMemo(() => getNextCityIds(state).map(id => getJourneyCity(id)!), [state]);
   const canChooseNext = candidateCities.length > 0;
 
-  const connectPreviewDevice = () => {
+  const connectPreviewDevice = ({ silent = false } = {}) => {
     setDeviceConnected(true);
     setStartupConnectionSucceeded(true);
-    setDeviceConnectionAcknowledged(false);
+    setDeviceConnectionAcknowledged(silent);
   };
 
   useEffect(() => {
@@ -1411,6 +1430,7 @@ export default function JourneyApp() {
     return () => window.clearTimeout(timer);
   }, [notice]);
   useEffect(() => {
+    homeMapView.current = null;
     setHomeCityId(state.currentCityId);
     setHomeOverview(null);
   }, [state.currentCityId]);
@@ -1430,11 +1450,11 @@ export default function JourneyApp() {
         if (cover) void warmSceneImage(cover, 'low');
       }
     }
-    setRouteSuggestionSource(null);
+    setRecommendationsOpen(false);
     setSelectedRouteId(null); setRouteCityId(cityId);
   }, []);
   const continueCurrentJourney = () => {
-    setRouteSuggestionSource(null);
+    setRecommendationsOpen(false);
     setSelectedScene(null);
     setSelectedRouteId(null);
     if (isJourneyCityComplete(state)) {
@@ -1458,7 +1478,7 @@ export default function JourneyApp() {
     recommendationScrollTop.current = 0;
     setRouteCityId(null);
     setSelectedRouteId(null);
-    setRouteSuggestionSource('daily');
+    setRecommendationsOpen(true);
   };
   const openRecommendedRoute = (route: JourneyRoute, position: number) => {
     const { cityId, id:routeId } = route;
@@ -1469,7 +1489,7 @@ export default function JourneyApp() {
     if ((cityStatus === 'current' || cityStatus === 'completed') && getRouteStatus(state, cityId, routeId) === 'discoverable') {
       dispatch({ type:'REVEAL_ROUTE', cityId, routeId });
     }
-    setRouteSuggestionSource('daily');
+    setRecommendationsOpen(true);
     setRouteCityId(cityId);
     setSelectedRouteId(routeId);
   };
@@ -1515,7 +1535,6 @@ export default function JourneyApp() {
     const status = getRouteStatus(state, cityForRoutes.id, route.id);
     if (status === 'discoverable' && ['current', 'completed'].includes(getCityStatus(state, cityForRoutes.id))) {
       dispatch({ type: 'REVEAL_ROUTE', cityId: cityForRoutes.id, routeId: route.id });
-      setNotice(`${route.name}，已揭晓`);
     }
     setSelectedRouteId(route.id);
   };
@@ -1538,7 +1557,8 @@ export default function JourneyApp() {
     const { track, smartSpeed } = getRunModeExperience(modeId);
     const runningSpeed: RunSpeed | undefined = speed?.mode === 'smart' && !speed.profile && smartSpeed ? { ...speed, profile: smartSpeed.profile } : speed;
     startRunMedia(track);
-    if (!deviceConnected) connectPreviewDevice();
+    // Don't interrupt the route result with a delayed connection prompt upon returning home.
+    if (!deviceConnected) connectPreviewDevice({ silent: !scene && !fromRecommendation && !mileageRoute });
     const categoryLabel = modeId ? (selectedScene?.id === modeId ? selectedScene.label : findMileageMode(modeId)?.label) : undefined;
     setRunningRoute({ route, countsForJourney, scene, categoryLabel, musicTrack: track, speed: runningSpeed, teamRun });
     setSceneRoute(null);
@@ -1628,7 +1648,7 @@ export default function JourneyApp() {
       // COMPLETE_ROUTE takes us directly to the picker. Keep the completed city
       // active until the user explicitly confirms a new destination.
       if (fromMileageTeam) setLegacyFeature(null);
-      setRouteSuggestionSource(null);
+      setRecommendationsOpen(false);
       setRouteCityId(null);
       setSelectedScene(null);
       setAiWorkout(null);
@@ -1650,7 +1670,7 @@ export default function JourneyApp() {
     setDeviceConnected(false); setStartupConnectionSucceeded(false); setDeviceConnectionAcknowledged(false);
     setLegacyFeature(null); dispatch({ type: 'RESET_DEMO' }); setActiveTab('home'); setHomeCityId('tokyo');
     setCityListOpen(false); setUtilityMode(null); setRouteCityId(null); setSelectedRouteId(null); setRunningRoute(null);
-    setRouteSuggestionSource(null); setSelectedScene(null); setNotice('演示状态已恢复');
+    setRecommendationsOpen(false); setSelectedScene(null); setNotice('演示状态已恢复');
   };
   const startFirstJourney = () => {
     if (!firstCityChoiceId || !getJourneyCity(firstCityChoiceId)) return;
@@ -1998,7 +2018,7 @@ export default function JourneyApp() {
               day={recommendationDay}
               recommendations={recommendations}
               scrollTop={recommendationScrollTop.current}
-              onBack={() => setRouteSuggestionSource(null)}
+              onBack={() => setRecommendationsOpen(false)}
               onRouteClick={(route, scrollTop) => openRecommendedRoute(route, scrollTop)}
             />
           </motion.div>
@@ -2026,7 +2046,7 @@ export default function JourneyApp() {
                 />
               </Fragment>
             ) : (
-              <HomePage {...homeControls} covered={homeCovered} state={state} city={homeCity} onRoutes={openCity} onBrowseCity={setHomeCityId}
+              <HomePage {...homeControls} covered={homeCovered} state={state} mapView={homeMapView} city={homeCity} onRoutes={openCity} onBrowseCity={setHomeCityId}
                 overview={homeOverview} onOverviewChange={setHomeOverview}
                 onChooseNext={canChooseNext ? () => dispatch({ type: 'NAVIGATE', page: 'cityComplete' }) : undefined} />
             )}

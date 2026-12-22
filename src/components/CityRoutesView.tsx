@@ -147,7 +147,9 @@ export default function CityRoutesView({ city, cityCover, onBack, onRouteClick, 
     return (
       <CityRouteOverviewView
         city={city}
-        routeItems={routeItems}
+        routeItems={routes.map(({ data, category, isCompleted, isUnlocked }) => ({
+          ...data, category, isCompleted, isUnlocked,
+        }))}
         onBack={() => setShowOverview(false)}
       />
     );
@@ -174,11 +176,15 @@ export default function CityRoutesView({ city, cityCover, onBack, onRouteClick, 
           routeListPositions.delete(city.id);
           onBack();
         }} />
-        {isListPinned?<div ref={pinnedTabsRef} className={styles.pinnedCategories} role="group" aria-label="路线分类">{categoryButtons()}</div>:<svg className={styles.journeyIcon} viewBox="0 0 28 28" role="img" aria-label="城市旅程">
-          <rect x="3" y="11" width="5" height="15" rx="1" fill="currentColor" />
-          <rect x="11.5" y="3" width="5" height="23" rx="1" fill="currentColor" />
-          <rect x="20" y="16" width="5" height="10" rx="1" fill="currentColor" />
-        </svg>}
+        {isListPinned ? (
+          <div ref={pinnedTabsRef} className={styles.pinnedCategories} role="group" aria-label="路线分类">{categoryButtons()}</div>
+        ) : (
+          <svg className={styles.journeyIcon} viewBox="0 0 28 28" role="img" aria-label="城市旅程">
+            <rect x="3" y="11" width="5" height="15" rx="1" fill="currentColor" />
+            <rect x="11.5" y="3" width="5" height="23" rx="1" fill="currentColor" />
+            <rect x="20" y="16" width="5" height="10" rx="1" fill="currentColor" />
+          </svg>
+        )}
       </StickyHeroNav>
       <header className={styles.hero}>
         <CityImage src={city.image} optimizedSrc={cityCover} alt="" fallbackLabel={city.name} className={styles.heroImage} loading="eager" fetchPriority="high" />
@@ -188,8 +194,8 @@ export default function CityRoutesView({ city, cityCover, onBack, onRouteClick, 
           <h1>{city.name}</h1>
           <div className={styles.heroBottom}>
             <p>{routes.length} 条路线<span>·</span>{totalDistance.toFixed(1)} 公里</p>
-            <button type="button" onClick={() => {rememberPosition();setShowOverview(true);}} className={styles.overview}>
-              <Route size={16} />路线概览<ChevronRight size={16} />
+            <button type="button" onClick={() => { rememberPosition(); setShowOverview(true); }} className={styles.overview}>
+              <Route size={16} aria-hidden="true" />路线概览<ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
         </div>

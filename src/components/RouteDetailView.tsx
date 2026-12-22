@@ -75,13 +75,13 @@ export default function RouteDetailView({ cityId, routeIndex, image, previewImag
   const landmarks = routeData.spots.split(/\s*[—→]\s*/).filter(Boolean);
   const stats = [
     { value: routeData.distance, label: workoutTarget ? '全程里程' : '预计里程', unit: 'km' },
-    { value: routeData.duration, label: workoutTarget ? '全程用时' : '预计时长', unit: 'min' },
+    { value: currentJourney ? routeData.duration.replace(/:00$/, '') : routeData.duration, label: workoutTarget ? '全程用时' : '预计时长', unit: 'min' },
     { value: routeData.calories, label: workoutTarget ? '全程消耗' : '预计消耗', unit: 'kcal' },
     { value: routeData.rating, label: '路线评分', unit: exampleRoute ? undefined : '分' },
   ];
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-journey={!!currentJourney || undefined}>
       <main className={styles.scrollArea} inert={dialogOpen || undefined}>
         <StickyHeroNav transparent>
           <button type="button" onClick={onBack} className={styles.back} aria-label="返回">
@@ -115,7 +115,7 @@ export default function RouteDetailView({ cityId, routeIndex, image, previewImag
               ))}
             </dl>
             {/* Preserve the original illustrative curve; it is not measured elevation data. */}
-            <div className={styles.chart} aria-hidden="true">
+            {!currentJourney && <div className={styles.chart} aria-hidden="true">
               <svg viewBox="0 0 400 100" preserveAspectRatio="none">
                 <defs>
                   <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -126,7 +126,7 @@ export default function RouteDetailView({ cityId, routeIndex, image, previewImag
                 <path d="M 0 80 Q 50 20 100 50 T 200 40 T 300 60 T 400 10 L 400 100 L 0 100 Z" fill={'url(#' + gradientId + ')'} />
                 <path d="M 0 80 Q 50 20 100 50 T 200 40 T 300 60 T 400 10" fill="none" stroke="#74d8b6" strokeWidth="2" vectorEffect="non-scaling-stroke" />
               </svg>
-            </div>
+            </div>}
           </section>
 
           <section className={styles.section} aria-labelledby="route-spots-title">
@@ -155,7 +155,7 @@ export default function RouteDetailView({ cityId, routeIndex, image, previewImag
         <button type="button" className={styles.commentButton} onClick={() => setShowComments(true)} aria-haspopup="dialog">
           <MessageCircle size={21} aria-hidden="true" /><span>评论</span>
         </button>
-        <button ref={startActionRef} type="button" disabled={isLocked && !unselectedCityName} data-unselected-city={!!unselectedCityName && !selectDestination}
+        <button ref={startActionRef} type="button" disabled={isLocked && !unselectedCityName} data-unselected-city={!!unselectedCityName}
           aria-haspopup={!selectDestination && (unselectedCityName || chooseSpeed) ? 'dialog' : undefined}
           onClick={() => {
             if (selectDestination) selectDestination();
@@ -163,9 +163,9 @@ export default function RouteDetailView({ cityId, routeIndex, image, previewImag
             else if (!isLocked && chooseSpeed) setShowSpeedPicker(true);
             else if (!isLocked) onStart();
           }}
-          className={styles.startButton} title={!unselectedCityName && isLocked ? '完成前序路线后解锁' : undefined}>
-          {selectDestination ? <><Navigation size={18} aria-hidden="true" />选为下一站</> : unselectedCityName || isLocked
-            ? <><Lock size={18} aria-hidden="true" />{unselectedCityName ? '未选择城市' : '未解锁 · 暂不能开始'}</>
+          className={styles.startButton}>
+          {selectDestination ? <><Navigation size={18} aria-hidden="true" />选择下一站</> : unselectedCityName || isLocked
+            ? <><Lock size={18} aria-hidden="true" />{unselectedCityName ? '查看解锁条件' : '完成前序路线后解锁'}</>
             : <><Play size={18} fill="currentColor" aria-hidden="true" />{collectionIntent === 'collect' ? '开始收集' : collectionIntent === 'review' ? '再跑一次' : `开始${activity}`}</>}
         </button>
       </footer>
@@ -183,20 +183,22 @@ export default function RouteDetailView({ cityId, routeIndex, image, previewImag
           <div className={styles.cityUnlockCard}>
             <div className={styles.cityUnlockHeader}>
               <h2 id={cityUnlockTitleId}>
-                {journeyComplete ? '当前城市已完成' : currentJourney ? `正在${currentJourney.name}地图奔跑` : '完成当前城市后，可选择下一站'}
+                {journeyComplete ? '当前城市已完成' : `如何解锁${unselectedCityName}？`}
               </h2>
               <button type="button" className={styles.cityUnlockClose} onClick={closeCityUnlock} aria-label="关闭提示"><X size={19} aria-hidden="true" /></button>
             </div>
-            {currentJourney && <p>{journeyComplete ? '当前城市已完成，可以选择下一座城市了。' : `需要${currentJourney.name}地图完全解锁才能开跑当前城市`}</p>}
+            <p>{journeyComplete
+              ? `现在可以选择${unselectedCityName}作为下一站。`
+              : `完成${currentJourney?.name ?? '当前城市'}的全部路线后，即可选择${unselectedCityName}作为下一站。`}</p>
             {currentJourney && <section className={styles.currentJourney} aria-label="当前城市进度">
               <CityImage src={currentJourney.image} alt="" className={styles.currentJourneyImage} loading="eager" />
               <div className={styles.currentJourneyInfo}>
                 <div><strong>{currentJourney.name}</strong><span>{Math.min(currentJourney.completed, currentJourney.total)}<small>/{currentJourney.total}</small></span></div>
                 <div className={styles.currentJourneyProgress} role="progressbar" aria-label={`${currentJourney.name}路线完成进度`} aria-valuemin={0} aria-valuemax={currentJourney.total} aria-valuenow={Math.min(currentJourney.completed, currentJourney.total)}><i style={{ width:`${currentJourney.total ? Math.min(100, currentJourney.completed / currentJourney.total * 100) : 0}%` }} /></div>
-                <small>{journeyComplete ? '全部路线已完成' : `再跑完 ${journeyRemaining} 条路线即可完成`}</small>
+                <small>{journeyComplete ? '全部路线已完成' : `还剩 ${journeyRemaining} 条路线`}</small>
               </div>
             </section>}
-            {onContinueJourney && <button className={styles.cityUnlockContinue} type="button" onClick={() => { setShowCityUnlock(false); onContinueJourney(); }}>{journeyComplete ? '选择下一座城市' : `前往${currentJourney?.name ?? '当前城市'}运动`}</button>}
+            {onContinueJourney && <button className={styles.cityUnlockContinue} type="button" onClick={() => { setShowCityUnlock(false); onContinueJourney(); }}>{journeyComplete ? '选择下一站' : `继续探索${currentJourney?.name ?? '当前城市'}`}</button>}
             <button className={styles.cityUnlockBrowse} type="button" onClick={closeCityUnlock}>{onContinueJourney ? '继续浏览' : '知道了'}</button>
           </div>
         </Modal>

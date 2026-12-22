@@ -1,11 +1,12 @@
-import { memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type Ref } from 'react';
+import { memo, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type Ref, type RefObject } from 'react';
 import { feature, mesh } from 'topojson-client';
+import { RefreshCw } from 'lucide-react';
 import { JOURNEY_CITIES, getJourneyCity } from '../../journey/data';
 import { type getHomeCityAccess, nearestPublishedCity, publishedRegions } from '../../journey/homeCities';
 import { cityMapRing, MAP_HEIGHT, MAP_WIDTH, mapRegionIds, projectCityMap } from '../../journey/mapProjection';
 import type { JourneyCity, JourneyState } from '../../journey/types';
 import styles from './WorldMap.module.css';
-import { useMapNavigation } from './useMapNavigation';
+import { useMapNavigation, type MapView } from './useMapNavigation';
 
 type Ring = [number, number][];
 type Geometry = { type: 'Polygon'; coordinates: Ring[] } | { type: 'MultiPolygon'; coordinates: Ring[][] };
@@ -93,7 +94,8 @@ function placeLabels(atlas: Element, labels: HTMLSpanElement[]) {
     if (priority < 3 || width > 710) {
       const gap = selected ? h + 1 : 16;
       const margin = priority === 3 ? 12 : 5;
-      const below = y > height * .39 && y + gap + h / 2 < height * .9;
+      // Put the active name above its pin, clear of the raised overview controls.
+      const below = !selected && y > height * .39 && y + gap + h / 2 < height * .9;
       const directions = below ? [1, -1] : [-1, 1];
       for (const shift of [0, -w / 3, w / 3]) {
         const left = Math.max(12, Math.min(width - w - 12, x - w / 2 + shift));
@@ -170,6 +172,7 @@ export interface WorldMapHandle {
 
 interface WorldMapProps {
   ref: Ref<WorldMapHandle>;
+  savedView: RefObject<MapView | null>;
   state: JourneyState;
   access: ReturnType<typeof getHomeCityAccess>;
   selectedId: string;
@@ -177,13 +180,14 @@ interface WorldMapProps {
   reduceMotion: boolean;
 }
 
-export default function WorldMap({ ref, state, access, selectedId, onLocate, reduceMotion }: WorldMapProps) {
+// Scrolling newly visible covers into the grid shouldn't redraw the map and its pins.
+export default memo(function WorldMap({ ref, savedView, state, access, selectedId, onLocate, reduceMotion }: WorldMapProps) {
   const { lockedCities, unlockedRegions } = access;
   const completed = new Set(state.completedCityIds);
   const selectedCity = getJourneyCity(selectedId)!;
   const focus = point(selectedCity);
   const [land, setLand] = useState<Land | null>();
-  const { viewport, reset } = useMapNavigation(focus, reduceMotion);
+  const { viewport, reset } = useMapNavigation(focus, reduceMotion, savedView);
 
   useLayoutEffect(() => {
     const root: HTMLDivElement | null = viewport.current;
@@ -232,10 +236,16 @@ export default function WorldMap({ ref, state, access, selectedId, onLocate, red
   }));
 
   useEffect(() => {
+    if (land) return;
+    if (land === null) {
+      const retry = () => setLand(undefined);
+      window.addEventListener('online', retry);
+      return () => window.removeEventListener('online', retry);
+    }
     let active = true;
     loadOutlines().then(paths => { if (active) setLand(paths); }, () => { if (active) setLand(null); });
     return () => { active = false; };
-  }, []);
+  }, [land]);
 
   return (
     <section className={styles.map} aria-label="世界地图">
@@ -284,7 +294,11 @@ export default function WorldMap({ ref, state, access, selectedId, onLocate, red
           })}
         </div>
       </div>
-      {land === null && <span className={styles.error}>地图加载失败，可滑动下方卡片查看城市</span>}
+      {land === null && (
+        <button type="button" className={styles.error} onClick={() => setLand(undefined)}>
+          地图加载失败<span><RefreshCw size={14} aria-hidden="true" />重试</span>
+        </button>
+      )}
     </section>
   );
-}
+});

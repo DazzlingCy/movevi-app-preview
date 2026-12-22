@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { feature } from 'topojson-client';
 import { JOURNEY_CITIES, hasPublishedCityRoutes } from './data';
-import { createDemoJourneyState, createPrototypeJourneyState } from './state';
+import { createDemoJourneyState, createPrototypeJourneyState, getRouteStatus } from './state';
 import { getHomeCityAccess, getHomeCityList, nearestPublishedCity, publishedRegions } from './homeCities';
+import { getCityRouteSequence } from './routeList';
 import { cityMapRing, mapWidths, MAP_HEIGHT, MAP_WIDTH, projectCityMap, zoomAnchor } from './mapProjection';
 
 test('the phone atlas includes every published region and keeps coastlines closed', () => {
@@ -84,6 +85,16 @@ test('a region tap selects the nearest available city, skipping unreleased desti
     else if (publishedRegions.has(city.countryCode)) assert.ok(nearest && hasPublishedCityRoutes(nearest.id));
     else assert.equal(nearest, undefined);
   }
+});
+
+test('browsing the current city preserves route progress until the user picks a route', () => {
+  const demo = createDemoJourneyState();
+  const city = getHomeCityList(demo)[0];
+  const order = getCityRouteSequence(city);
+  assert.equal(city.id, demo.currentCityId);
+  assert.equal(getRouteStatus(demo, city.id, order[7].id), 'completed');
+  assert.equal(getRouteStatus(demo, city.id, order[8].id), 'discoverable');
+  assert.equal(getRouteStatus(demo, city.id, order[9].id), 'locked');
 });
 
 test('the home list starts with the current journey and includes every destination exactly once', () => {

@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { MAP_HEIGHT, MAP_WIDTH, mapWidths, zoomAnchor } from '../../journey/mapProjection';
 import { animateMove, panTo } from './panTo';
 
 type Point = { x: number; y: number };
+export type MapView = { focus: Point; center: Point; scale: number };
 type Gesture = Point & { span: number };
 type Navigation = { follow: (point: Point) => void; reset: (point: Point) => void };
 const ratio = MAP_HEIGHT / MAP_WIDTH;
@@ -15,7 +16,7 @@ function measure([a, b]: Point[]): Gesture {
   };
 }
 
-export function useMapNavigation(focus: Point, reduceMotion: boolean) {
+export function useMapNavigation(focus: Point, reduceMotion: boolean, savedView: RefObject<MapView | null>) {
   const viewport = useRef<HTMLDivElement>(null);
   const navigation = useRef<Navigation | null>(null);
 
@@ -84,17 +85,28 @@ export function useMapNavigation(focus: Point, reduceMotion: boolean) {
         zoom(0);
       },
     };
-    resize(width);
-    locate(selected, false);
+    // A route page unmounts the map. Save geographic coordinates, not raw pixels,
+    // so returning after a rotation or a toolbar resize preserves the same view.
+    const snapshot = (): MapView => ({ focus: selected, center: anchor(center()), scale: width / bounds.initial });
+    const restore = (view: MapView | null) => {
+      resize(bounds.initial * (view?.scale ?? 1));
+      if (view && view.focus.x === selected.x && view.focus.y === selected.y) {
+        el.scrollTo(view.center.x * width - viewWidth / 2, view.center.y * width * ratio - viewHeight / 2);
+      } else {
+        locate(selected, false);
+      }
+    };
+    restore(savedView.current);
 
     const observer = new ResizeObserver(() => {
       if (!el.clientWidth || !el.clientHeight || (viewWidth === el.clientWidth && viewHeight === el.clientHeight)) return;
-      const scale = width / bounds.initial;
+      stopWheel();
+      stop?.();
+      const view = snapshot();
       viewWidth = el.clientWidth;
       viewHeight = el.clientHeight;
       bounds = mapWidths(viewWidth, viewHeight);
-      resize(scale * bounds.initial);
-      locate(selected, false);
+      restore(view);
     });
     observer.observe(el);
 
@@ -231,6 +243,7 @@ export function useMapNavigation(focus: Point, reduceMotion: boolean) {
     el.addEventListener('wheel', wheel, { passive: false });
     el.addEventListener('keydown', key);
     return () => {
+      savedView.current = snapshot();
       cancelAnimationFrame(gestureFrame);
       stopWheel();
       stop?.();
@@ -244,7 +257,7 @@ export function useMapNavigation(focus: Point, reduceMotion: boolean) {
       el.removeEventListener('wheel', wheel);
       el.removeEventListener('keydown', key);
     };
-  }, [reduceMotion]);
+  }, [reduceMotion, savedView]);
 
   useLayoutEffect(() => {
     navigation.current?.follow(focus);

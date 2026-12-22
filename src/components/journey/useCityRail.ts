@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { panTo } from './panTo';
 
 // Measure the actual snap positions, including the leading inset and fractional gaps.
@@ -27,13 +27,13 @@ export function useCityRail(currentId: string, selectedId: string, onBrowse: (id
   const stop = useRef<(() => void) | undefined>(undefined);
   const active = useRef(selectedId);
 
-  const select = (id: string) => {
+  const select = useCallback((id: string) => {
     if (active.current === id) return;
     active.current = id;
     onBrowse(id);
-  };
+  }, [onBrowse]);
 
-  const locate = (id: string, animate = true) => {
+  const locate = useCallback((id: string, animate = true) => {
     const rail = ref.current;
     if (!rail) return;
     const key = showGrid ? 'overviewCity' : 'homeCity';
@@ -61,7 +61,7 @@ export function useCityRail(currentId: string, selectedId: string, onBrowse: (id
     const step = offset(rail, 1);
     if (motion && Math.abs(dx) > step * 2) rail.scrollLeft = left - Math.sign(dx) * step * .65;
     stop.current = panTo(rail, left, motion, () => { delete rail.dataset.moving; });
-  };
+  }, [ref, showGrid, select, reduceMotion]);
 
   // Restore the same city before painting the new layout, including returns from routes.
   const previous = useRef(currentId);
@@ -92,7 +92,7 @@ export function useCityRail(currentId: string, selectedId: string, onBrowse: (id
     };
     rail.addEventListener('scroll', follow, { passive: true });
     return () => rail.removeEventListener('scroll', follow);
-  }, [onBrowse, showGrid]);
+  }, [ref, select, showGrid]);
 
   const selectIndex = (rail: HTMLDivElement, index: number) => {
     const card = rail.children[Math.min(rail.children.length - 1, Math.max(0, index))] as HTMLElement;

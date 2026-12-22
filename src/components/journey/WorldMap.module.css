@@ -4,7 +4,7 @@
   width: 100%;
   min-width: 0;
   min-height: 0;
-  background: radial-gradient(ellipse 85% 64% at 52% 42%, #24608742, transparent);
+  background: radial-gradient(ellipse 85% 64% at 52% 42%, #2776a245, transparent);
   /* Fade the entire map into the page, keeping the edges fixed during pan and zoom. */
   mask-image: linear-gradient(to bottom, transparent, #0009 5%, #000 14%,
     #000 78%, #000e 85%, #0007 93%, #0001 98%, transparent);
@@ -44,11 +44,11 @@
   mask-image: var(--meridian-fade);
 }
 .highlight {
-  fill: #ffffff;
-  fill-opacity: .15;
-  stroke: #dcf7ff;
-  stroke-width: .85;
-  stroke-opacity: .72;
+  fill: #c2bcff;
+  fill-opacity: .34;
+  stroke: #f2efff;
+  stroke-width: 1.1;
+  stroke-opacity: .88;
 }
 @media (prefers-reduced-motion: no-preference) {
   .highlight { animation: focusRegion .18s ease-out; }
@@ -63,7 +63,7 @@
   inset: 0;
   pointer-events: none;
   background: url('/globe/world-relief.webp') top center / 100% auto no-repeat;
-  opacity: .08;
+  opacity: .065;
   mask-image: linear-gradient(transparent, #000 10%, #000 81%, transparent 97%), var(--meridian-fade);
   mask-composite: intersect;
 }
@@ -71,12 +71,28 @@
 .atlas path { vector-effect: non-scaling-stroke; }
 .error {
   position: absolute;
-  bottom: 10px;
-  left: var(--side);
-  color: #b3c7dc;
-  font-size: 11px;
-  pointer-events: none;
-  text-shadow: 0 1px 3px #050b1a;
+  top: 11%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  white-space: nowrap;
+  padding-inline: 14px;
+  border: 1px solid #ffffff30;
+  border-radius: 24px;
+  background: #0a192ef2;
+  color: #e3edf9;
+  font-size: 13px;
+  touch-action: manipulation;
+}
+.error span { display: inline-flex; align-items: center; gap: 4px; color: #cac5ff; font-weight: 600; }
+.error:active { background: #233755; }
+@media (max-height: 700px) {
+  /* Leave the selected city's centered label accessible on short phones. */
+  .error { left: var(--side); transform: none; gap: 6px; padding-inline: 8px; font-size: 12px; }
+  .error svg { display: none; }
 }
 .point {
   position: absolute;
@@ -116,7 +132,7 @@
 .point[data-selected] {
   z-index: 2;
   border: 2px solid #fff;
-  box-shadow: 0 0 0 4px #a993ff55, 0 0 0 8px #aa93ff28, 0 0 14px 3px #7667ffc4;
+  box-shadow: 0 0 0 4px #a993ff69, 0 0 0 8px #aa93ff30, 0 0 14px 3px #786bffd1;
 }
 .point[data-selected]:not([data-completed]) { width: 10px; height: 10px; background: #9682ff; }
 .point[data-selected][data-completed] {
@@ -142,11 +158,11 @@
   border-radius: 50%;
   overflow: visible;
   color: #f4f7ff;
-  font-size: clamp(10px, 2.8vw, 12px);
-  line-height: 15px;
+  font-size: clamp(11px, 3.05vw, 12px);
+  line-height: 16px;
   font-weight: 600;
   white-space: nowrap;
-  text-shadow: 0 1px 2px #071a2c, 0 0 5px #06172d;
+  text-shadow: 0 1px 2px #071a2c, 0 0 4px #06172d;
 }
 .marker span {
   position: absolute;
@@ -161,10 +177,10 @@
 }
 .marker[aria-pressed="false"] span {
   paint-order: stroke fill;
-  -webkit-text-stroke: 1.5px #09213aba;
+  -webkit-text-stroke: 2.5px #09213ac7;
 }
 .marker span:is([data-clipped], [data-overlap]) { opacity: 0; pointer-events: none; }
-.marker[data-completed][aria-pressed="false"] span { color: #a6ffdf; }
+.marker[data-completed][aria-pressed="false"] span { color: #a1ffdd; background: #092f42ab; }
 .marker[data-locked][aria-pressed="false"] span { color: #e2f5ff; }
 .marker span[data-below] { --direction: 1; --tip: 0%; }
 .marker:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
@@ -178,13 +194,14 @@
   65% { scale: 1.12; }
 }
 .marker[aria-pressed="true"] span {
-  pointer-events: none;
   min-width: 44px;
   padding: 5px 10px;
-  border-radius: 9px;
+  border-radius: 10px;
   background: linear-gradient(#eae7ff, #c8c0ff);
   color: #1c1740;
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 16px;
   text-shadow: none;
   box-shadow: inset 0 1px #ffffffb0, 0 3px 10px #080e325c;
 }
@@ -196,7 +213,7 @@
   width: 7px;
   height: 7px;
   border-radius: 1.5px;
-  background: linear-gradient(to bottom, #eae7ff, #c8c0ff) 50% var(--tip) / 100% 25px;
+  background: linear-gradient(to bottom, #eae7ff, #c8c0ff) 50% var(--tip) / 100% 26px;
   translate: -50% -50%;
   rotate: 45deg;
   z-index: -1;
