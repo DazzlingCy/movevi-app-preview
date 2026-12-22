@@ -20,6 +20,7 @@
   --filters-height: 48px;
   --travel: calc(var(--grid-height) - var(--card-height) + var(--filters-height) - (var(--heading-height) - 44px) / 2);
   /* Both modes reserve the same space so the map keeps its pan and zoom. */
+  position: relative;
   height: calc(var(--heading-height) + var(--card-height));
   min-width: 0;
   display: grid;
@@ -38,10 +39,11 @@
   content: "";
   position: absolute;
   z-index: -1;
-  inset: -18px 0 -170px;
+  inset: -24px 0 -170px;
   pointer-events: none;
-  background: linear-gradient(transparent, #11233ffa 10%, #101f38 36%, #0d192d 68%, transparent);
+  background: linear-gradient(transparent, #11233f9e 11%, #101f38cf 29%, #0d192de6 56%, transparent);
 }
+.sheet .heading h1, .sheet .cityTools { text-shadow: 0 1px 5px #05112499; }
 .sheet:not([data-grid]) .heading::before,
 .sheet:not([data-grid]) .cityCount { opacity: 0; }
 .cityViews {

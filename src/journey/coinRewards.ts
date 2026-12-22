@@ -14,6 +14,7 @@ const PREVIOUS_COINS_PER_CENT = 100;
 const LEGACY_DRAW_CENTS = [1_660, 1_260, 660, 266, 166, 6];
 const PREVIOUS_POOL_CENTS = [1_660, 1_260, 660, 240, 166, 1];
 const PREVIOUS_MEDAL_EXCHANGE_RATE = 1_000;
+const PREVIOUS_COMMUNITY_POST_REWARD = 5_000;
 const MEDAL_DRAW_LEDGER_COSTS = [MEDAL_LOTTERY_DRAW_COST, 1_000, 5_000];
 export const MILEAGE_REWARDS = [{ goal: 1, coins: 120 }, { goal: 2, coins: 100 }, { goal: 3, coins: 80 }] as const;
 export const ROUTE_REWARDS = [{ goal: 1, coins: 120 }, { goal: 2, coins: 100 }, { goal: 3, coins: 80 }] as const;
@@ -22,7 +23,7 @@ export const WITHDRAWAL_TIERS = [1, 3, 5] as const;
 export const MAX_WITHDRAWAL_CENTS = 20_000;
 export const TEAM_SHARED_ROUTE_COINS = 500;
 export const TEAM_DUO_COINS = TEAM_SHARED_ROUTE_COINS * 2;
-export const COMMUNITY_REWARDS = { post: 5000, like: 100, comment: 200 } as const;
+export const COMMUNITY_REWARDS = { post: 1_000, like: 100, comment: 200 } as const;
 export type CommunityAction = keyof typeof COMMUNITY_REWARDS;
 export type CommunityTasks = Record<CommunityAction, 'incomplete' | 'claimable' | 'claimed'>;
 export type WithdrawalTier = typeof WITHDRAWAL_TIERS[number];
@@ -380,7 +381,9 @@ export function readCoinLedger(raw: string | null): CoinLedger {
         : entry.kind === 'first-city-reward' ? isFirstCityRewardClaim(entry)
         : entry.kind === 'community-reward' || entry.kind === 'community-task' ? isCommunityAction(entry.action)
             && entry.id === communityRewardId(entry.action, exerciseDay(entry.at))
-            && (entry.kind === 'community-task' ? !('coins' in entry) : entry.coins === COMMUNITY_REWARDS[entry.action])
+            && (entry.kind === 'community-task' ? !('coins' in entry)
+              : entry.coins === COMMUNITY_REWARDS[entry.action]
+                || (entry.action === 'post' && entry.coins === PREVIOUS_COMMUNITY_POST_REWARD))
         : entry.kind === 'starter-claim'
           ? (entry.track === 'mileage' || entry.track === 'route')
             && entry.id === starterClaimId(entry.track, entry.at) && entry.coins === STARTER_COIN_REWARDS[entry.track as CoinTrack].coins

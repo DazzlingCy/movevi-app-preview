@@ -1,19 +1,19 @@
 .map {
+  --map-overlap: 56px;
   position: relative;
   isolation: isolate;
   width: 100%;
   min-width: 0;
   min-height: 0;
-  background: radial-gradient(ellipse 85% 64% at 52% 42%, #2776a245, transparent);
-  /* Fade the entire map into the page, keeping the edges fixed during pan and zoom. */
-  mask-image: linear-gradient(to bottom, transparent, #0009 5%, #000 14%,
-    #000 78%, #000e 85%, #0007 93%, #0001 98%, transparent);
+  background: radial-gradient(ellipse 85% 52% at 52% 48%, #2776a245, transparent);
   user-select: none;
   -webkit-user-select: none;
 }
 .viewport {
   position: absolute;
-  inset: 0;
+  /* Extend the artwork behind the city heading without moving the map's center. */
+  inset: 0 0 calc(-1 * var(--map-overlap));
+  padding-bottom: var(--map-overlap);
   container-type: size;
   display: flex;
   overflow: auto;
@@ -21,7 +21,12 @@
   overflow-anchor: none;
   scrollbar-width: none;
   overscroll-behavior: contain;
-  mask-image: linear-gradient(to right, transparent, #000b 2%, #000 6%, #000 94%, #000b 98%, transparent);
+  mask-image:
+    linear-gradient(to bottom, transparent, #0009 4%, #000 11%,
+      #000 calc(100% - 112px), #000e calc(100% - 80px),
+      #0009 calc(100% - 56px), #0005 calc(100% - 28px), transparent),
+    linear-gradient(to right, transparent, #000b 2%, #000 6%, #000 94%, #000b 98%, transparent);
+  mask-composite: intersect;
   cursor: grab;
 }
 .viewport::-webkit-scrollbar { display: none; }
@@ -140,6 +145,7 @@
   border-radius: 3px;
   box-shadow: 0 0 0 3px #a993ff80, 0 0 14px 3px #9080ffab;
 }
+.point[data-clipped] { opacity: 0; }
 @container (max-width: 550px) {
   .point[data-selected][data-completed] { width: 10px; border-width: 1.5px; }
 }
@@ -222,10 +228,6 @@
   .marker span { transition: none; }
 }
 @media (max-height: 700px) {
-  .map {
-    mask-image: linear-gradient(to bottom, transparent, #000 9%,
-      #000 82%, #000d 89%, #0002 98%, transparent);
-  }
   .marker[aria-pressed="true"] { --distance: 22px; }
   .marker[aria-pressed="true"] span { padding-block: 3px; }
 }

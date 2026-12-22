@@ -446,6 +446,7 @@ function HomePage({ state, city, covered, mapView, overview, onOverviewChange, o
   useEffect(() => { if (!showGrid) lastRailIndex.current = index; }, [showGrid, index]);
   const coverIndex = showGrid ? lastRailIndex.current : index;
   const mapRef = useRef<WorldMapHandle>(null);
+  const headingRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
 
   const locateCity = useCallback((id: string) => {
@@ -505,10 +506,11 @@ function HomePage({ state, city, covered, mapView, overview, onOverviewChange, o
     <div className={`page page--home ${homeStyles.world}`} role={covered ? undefined : 'main'} id={covered ? undefined : 'main-content'}>
       <HomeToolbar {...controls} onWorld={controls.aiActive ? controls.onWorld : () => mapRef.current?.recenter()} />
       <div className={homeStyles.body} ref={bodyRef} inert={covered}>
-        <WorldMap ref={mapRef} savedView={mapView} state={state} access={access} selectedId={city.id} onLocate={locateCity} reduceMotion={controls.reduceMotion} />
+        <WorldMap ref={mapRef} savedView={mapView} gridHeading={showGrid ? headingRef : undefined}
+          state={state} access={access} selectedId={city.id} onLocate={locateCity} reduceMotion={controls.reduceMotion} />
         <section className={homeStyles.sheet} aria-labelledby="home-city-title" aria-roledescription={showGrid ? undefined : '轮播'}
           data-grid={showGrid || undefined} data-reduced-motion={controls.reduceMotion || undefined}>
-          <header className={homeStyles.heading}>
+          <header ref={headingRef} className={homeStyles.heading}>
             <h1 id="home-city-title">全球城市</h1>
             {onChooseNext ? (
               <button type="button" className={homeStyles.chooseNext} onClick={onChooseNext}>选择下一站<ChevronRight aria-hidden="true" /></button>

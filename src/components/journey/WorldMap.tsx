@@ -173,6 +173,7 @@ export interface WorldMapHandle {
 interface WorldMapProps {
   ref: Ref<WorldMapHandle>;
   savedView: RefObject<MapView | null>;
+  gridHeading?: RefObject<HTMLElement | null>;
   state: JourneyState;
   access: ReturnType<typeof getHomeCityAccess>;
   selectedId: string;
@@ -181,7 +182,7 @@ interface WorldMapProps {
 }
 
 // Scrolling newly visible covers into the grid shouldn't redraw the map and its pins.
-export default memo(function WorldMap({ ref, savedView, state, access, selectedId, onLocate, reduceMotion }: WorldMapProps) {
+export default memo(function WorldMap({ ref, savedView, gridHeading, state, access, selectedId, onLocate, reduceMotion }: WorldMapProps) {
   const { lockedCities, unlockedRegions } = access;
   const completed = new Set(state.completedCityIds);
   const selectedCity = getJourneyCity(selectedId)!;
@@ -219,14 +220,23 @@ export default memo(function WorldMap({ ref, savedView, state, access, selectedI
   useLayoutEffect(() => {
     const root = viewport.current;
     if (!root) return;
-    const edges = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        entry.target.toggleAttribute('data-clipped', entry.intersectionRatio < .98);
-      }
-    }, { root, rootMargin: '0px -2px', threshold: .98 });
-    root.querySelectorAll('[data-pin] span').forEach(label => edges.observe(label));
-    return () => edges.disconnect();
-  }, [viewport]);
+    // Keep the translucent area free of labels and pins. offsetTop is the
+    // heading's final position even while the sheet is sliding into place.
+    let edges: IntersectionObserver | undefined;
+    const resize = new ResizeObserver(() => {
+      edges?.disconnect();
+      const overlap = parseFloat(getComputedStyle(root).paddingBottom);
+      const bottom = overlap + Math.max(0, -(gridHeading?.current?.offsetTop ?? 0));
+      edges = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          entry.target.toggleAttribute('data-clipped', entry.intersectionRatio < .98);
+        }
+      }, { root, rootMargin: `0px -2px -${bottom}px`, threshold: .98 });
+      root.querySelectorAll('[data-pin] span, [data-city]').forEach(node => edges!.observe(node));
+    });
+    resize.observe(root);
+    return () => { resize.disconnect(); edges?.disconnect(); };
+  }, [viewport, gridHeading]);
 
   useImperativeHandle(ref, () => ({
     recenter() {

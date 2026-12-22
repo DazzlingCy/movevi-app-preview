@@ -23,7 +23,9 @@ export function useMapNavigation(focus: Point, reduceMotion: boolean, savedView:
   useLayoutEffect(() => {
     const el = viewport.current!;
     const atlas = el.firstElementChild as HTMLElement;
-    let viewWidth = el.clientWidth, viewHeight = el.clientHeight;
+    // Only the visible map frame, excluding the translucent tail under the toolbar.
+    const frame = el.parentElement!;
+    let viewWidth = frame.clientWidth, viewHeight = frame.clientHeight;
     let bounds = mapWidths(viewWidth, viewHeight);
     let width = bounds.initial;
     let selected = focus;
@@ -99,16 +101,16 @@ export function useMapNavigation(focus: Point, reduceMotion: boolean, savedView:
     restore(savedView.current);
 
     const observer = new ResizeObserver(() => {
-      if (!el.clientWidth || !el.clientHeight || (viewWidth === el.clientWidth && viewHeight === el.clientHeight)) return;
+      if (!frame.clientWidth || !frame.clientHeight || (viewWidth === frame.clientWidth && viewHeight === frame.clientHeight)) return;
       stopWheel();
       stop?.();
       const view = snapshot();
-      viewWidth = el.clientWidth;
-      viewHeight = el.clientHeight;
+      viewWidth = frame.clientWidth;
+      viewHeight = frame.clientHeight;
       bounds = mapWidths(viewWidth, viewHeight);
       restore(view);
     });
-    observer.observe(el);
+    observer.observe(frame);
 
     let origin: Gesture, pinned: Point, initialWidth: number;
     let moved = false;

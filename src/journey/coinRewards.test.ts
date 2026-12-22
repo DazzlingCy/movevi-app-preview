@@ -16,7 +16,7 @@ function record(ledger: CoinLedger, session: CoinWorkout) {
 
 test('community tasks pay only on manual claim, once per action per Beijing day across reloads', () => {
   let ledger: CoinLedger = [];
-  const actions = [['like', 100], ['comment', 200], ['post', 5000]] as const;
+  const actions = [['like', 100], ['comment', 200], ['post', 1_000]] as const;
   for (const [action, amount] of actions) {
     const before = coinBalance(ledger);
     assert.equal(getCommunityTasks(ledger, beforeMidnight)[action], 'incomplete');
@@ -41,10 +41,21 @@ test('community tasks pay only on manual claim, once per action per Beijing day 
   ledger = completeCommunityTask(ledger, 'like', afterMidnight);
   ledger = recordCommunityReward(ledger, 'post', afterMidnight);
   assert.deepEqual(getCommunityTasks(ledger, afterMidnight), { post: 'claimed', like: 'claimable', comment: 'incomplete' });
-  assert.equal(coinBalance(ledger), 10_300);
+  assert.equal(coinBalance(ledger), 2_300);
   assert.equal(cashBalance(ledger), 0);
   assert.deepEqual(coinDayProgress(ledger, beforeMidnight), { meters: 0, routes: new Set(), earned: 0 });
   assert.deepEqual(settleCoinWorkout(ledger, workout('1', 'route-a', 1000))?.reward, { mileage: 120, route: 120 });
+});
+
+test('previous post credits survive reload and the next day uses the new reward', () => {
+  const entry = { kind: 'community-reward', id: 'community-reward:2026-11-11:post', at: beforeMidnight, action: 'post', coins: 5_000 };
+  const restored = readCoinLedger(JSON.stringify([{ ...entry, coins: 4_000 }, entry]));
+  assert.deepEqual(restored, [entry]);
+  assert.equal(coinBalance(restored), 5_000);
+  assert.equal(getCommunityTasks(restored, beforeMidnight).post, 'claimed');
+  assert.equal(completeCommunityTask(restored, 'post', beforeMidnight), restored);
+  const next = completeCommunityTask(restored, 'post', afterMidnight);
+  assert.equal(coinBalance(recordCommunityReward(next, 'post', afterMidnight)), 6_000);
 });
 
 test('community ledger keeps legacy payouts and rejects malformed tasks and duplicate receipts', () => {
