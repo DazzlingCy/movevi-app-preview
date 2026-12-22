@@ -31,7 +31,6 @@
   position: relative;
   flex: none;
   margin: auto;
-  width: min(200cqh, 180cqw);
   container-type: inline-size;
   contain: layout paint;
 }

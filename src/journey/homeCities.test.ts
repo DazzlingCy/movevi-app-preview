@@ -60,11 +60,12 @@ test('home map applies the same scale on both axes', () => {
   assert.equal(MAP_WIDTH, 2 * MAP_HEIGHT);
 });
 
-test('map can zoom out to the entire world or in to four times its initial width', () => {
-  for (const [width, height] of [[393, 342], [320, 160], [430, 121]]) {
+test('map starts closer to the city and still zooms out to the entire world or in to 4x', () => {
+  for (const [width, height, initial] of [[393, 342, 1283], [320, 159, 597], [430, 121, 455], [360, 400, 1215]]) {
     const bounds = mapWidths(width, height);
     assert.ok(bounds.min <= width && bounds.min / 2 <= height);
-    assert.ok(bounds.initial >= bounds.min && bounds.initial / 2 <= height);
+    assert.equal(bounds.initial, initial);
+    assert.ok(bounds.initial > bounds.min);
     assert.equal(bounds.max, bounds.initial * 4);
   }
 });
