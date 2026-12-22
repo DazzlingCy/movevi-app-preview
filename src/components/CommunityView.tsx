@@ -4,6 +4,8 @@ import { COMMUNITY_REWARDS, type CommunityAction, type CommunityTasks } from '..
 import { COMMENT_LIMIT, followingPosts, type CommunityAuthor, type CommunityComment, type CommunityMessage, type CommunityPost, type ReportReason } from '../journey/community';
 import { communityPreview, useCommunity } from '../journey/useCommunity';
 import { RUN_SCENES, runSceneImage } from '../journey/runScenes';
+import { imagePlaceholderStyle, useImagePlaceholder } from '../journey/useImagePlaceholder';
+import { markImageReady } from '../journey/imageLoading';
 import CommunityComposer from './CommunityComposer';
 import CommunityPostMenu from './CommunityPostMenu';
 import Modal from './journey/Modal';
@@ -199,12 +201,16 @@ function DailyRewards({ tasks, onClaim, onToast }: Pick<Props, 'tasks' | 'onClai
 function PostContent({ post, preview = false }: { post: CommunityPost; preview?: boolean }) {
   const scene = post.image ? scenes.get(post.image) : undefined;
   const photo = post.photo ?? (scene && runSceneImage(scene, preview ? 'card' : 'cover'));
+  const [loadedPhoto, setLoadedPhoto] = useState<string>();
+  const placeholder = useImagePlaceholder(photo, !!scene && !post.photo && loadedPhoto !== photo);
   return <>
     {post.title && <strong className={styles.title}>{post.title}</strong>}
     <span className={styles.text}>
       {post.text.split(/(#[^#\n]+#|#[^#\s]+)/g).map((part, index) => index % 2 ? <span className={styles.topic} key={index}>{part}</span> : part)}
     </span>
     {photo && <img className={styles.photo} data-upload={!!post.photo} src={photo} loading={preview ? 'lazy' : 'eager'} decoding="async"
+      style={imagePlaceholderStyle(placeholder)}
+      onLoad={() => { if (scene && !post.photo) markImageReady(photo); setLoadedPhoto(photo); }}
       alt={scene?.title ?? '帖子配图'} />}
   </>;
 }

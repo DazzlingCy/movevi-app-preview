@@ -57,6 +57,7 @@ import { defaultRunExperience, getRunModeExperience, type RunMusicTrack } from '
 import { chooseRunScenePreview, RUN_SCENE_SIDEBAR_TAGS, type RunSceneChoice } from '../../journey/runSceneTags';
 import { canSpeculateSceneImages, warmSceneImage, warmScenePoster, warmSceneRouteImages } from '../../journey/runSceneMedia';
 import { railCoverMode, type RailCoverMode } from '../../journey/imageLoading';
+import { warmImagePreviewPack } from '../../journey/useImagePlaceholder';
 import RunSceneContentView from '../RunSceneContentView';
 import homeStyles from './WorldHome.module.css';
 import { periodParticipation, puzzleComplete, puzzleAllPieces, canRunPuzzleRoute, duoGoalComplete, sharedPuzzleRoute, type PuzzlePiece, type PuzzleRoute } from '../../journey/puzzleTeam';
@@ -470,6 +471,7 @@ function HomePage({ state, city, covered, mapView, overview, onOverviewChange, o
   }, [covered, gridReady, showGrid, gridSnapshot]);
 
   const prepareGrid = () => {
+    void warmImagePreviewPack('__cities');
     if (!overview && !gridSnapshot) {
       setGridReady(true);
       const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
@@ -1443,6 +1445,7 @@ export default function JourneyApp() {
     void CityRoutesView.preload();
     const destination = getJourneyCity(cityId);
     if (destination) {
+      void warmImagePreviewPack(cityId);
       void warmSceneImage(resolveCityCover(cityImageSource(destination), 'cover'), 'high');
       // Warm only the routes the user is about to see, not the whole city.
       for (const route of getCityRouteSequence(destination).slice(0, 2)) {
@@ -1493,7 +1496,10 @@ export default function JourneyApp() {
     setRouteCityId(cityId);
     setSelectedRouteId(routeId);
   };
-  const openRunScenes = () => setScenePickerOpen(true);
+  const openRunScenes = () => {
+    void warmImagePreviewPack('__scenes');
+    setScenePickerOpen(true);
+  };
   const closeRunScenes = () => setScenePickerOpen(false);
   const selectRunScene = (choice: RunSceneChoice | null) => {
     let scene: RunSceneMode | null = null;

@@ -13,6 +13,7 @@ const stores = new Map<string, Map<string, Response>>();
 function boot(version: string, responseType = 'image/webp', media?: string) {
   const listeners = new Map<string, (event: any) => void>();
   let requests = 0;
+  let cacheOnlyRequests = 0;
   const cacheStorage = {
     keys: async () => [...stores.keys()],
     delete: async (name: string) => stores.delete(name),
@@ -28,9 +29,10 @@ function boot(version: string, responseType = 'image/webp', media?: string) {
     },
   };
   vm.runInNewContext(workerCode, {
-    URL, caches: cacheStorage,
-    fetch: async () => {
-      requests++;
+    URL, Request, caches: cacheStorage,
+    fetch: async (request: Request) => {
+      if (request?.cache === 'only-if-cached') cacheOnlyRequests++;
+      else requests++;
       return new Response('network-' + version, { headers: { 'content-type': responseType } });
     },
     self: {
@@ -58,7 +60,12 @@ function boot(version: string, responseType = 'image/webp', media?: string) {
     await pending;
     return result;
   };
-  return { activate, request, count: () => requests };
+  const seed = async (urls: string[]) => {
+    let pending: Promise<unknown> | undefined;
+    listeners.get('message')!({ data: { type: 'remember-visible-images', urls }, waitUntil: (promise: Promise<unknown>) => { pending = promise; } });
+    await pending;
+  };
+  return { activate, request, seed, count: () => requests, cacheOnlyCount: () => cacheOnlyRequests };
 }
 
 test('bundled image cache reuses images during a deployment and refreshes them for a new one', async () => {
@@ -148,4 +155,19 @@ test('a server fallback document is not cached as an image', async () => {
   await worker.request('images/unknown.webp');
   await worker.request('images/unknown.webp');
   assert.equal(worker.count(), 2);
+});
+
+test('first-page images can be remembered without another network request', async () => {
+  stores.clear();
+  const worker = boot('seed');
+  await worker.seed([
+    scope + 'images/cities/cover/tokyo.webp',
+    scope + 'video/routes/demo.mp4',
+    'https://example.invalid/image.webp',
+    scope + 'api/private.webp',
+  ]);
+  assert.equal(worker.cacheOnlyCount(), 1);
+  assert.equal(worker.count(), 0);
+  assert.equal(await worker.request('images/cities/cover/tokyo.webp'), 'network-seed');
+  assert.equal(worker.count(), 0);
 });

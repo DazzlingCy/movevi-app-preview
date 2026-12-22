@@ -4,6 +4,7 @@ import { Landmark } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { resolveLocalImage } from '../lib/localImages';
 import { isImageReady, markImageReady } from '../journey/imageLoading';
+import { imagePlaceholderStyle, useImagePlaceholder } from '../journey/useImagePlaceholder';
 
 interface CityImageProps {
   src?: string;
@@ -41,6 +42,7 @@ export default function CityImage({ src, optimizedSrc, previewSrc, alt, classNam
   // image merely to create a placeholder for a fast full-size response.
   const preview = previewSrc && previewSrc !== target && isImageReady(previewSrc) ? previewSrc : undefined;
   const showPreview = !!preview && loadedSrc !== target && !isImageReady(target);
+  const placeholder = useImagePlaceholder(target, !showPreview && !failed && loadedSrc !== target && !isImageReady(target));
 
   useEffect(() => {
     setFailed(false);
@@ -70,7 +72,7 @@ export default function CityImage({ src, optimizedSrc, previewSrc, alt, classNam
         fetchPriority={fetchPriority}
         decoding="async"
         referrerPolicy={referrerPolicy}
-        style={showPreview ? { opacity: 0 } : undefined}
+        style={showPreview ? { opacity: 0 } : imagePlaceholderStyle(placeholder)}
         onLoad={() => {
           markImageReady(target);
           setLoadedSrc(target);

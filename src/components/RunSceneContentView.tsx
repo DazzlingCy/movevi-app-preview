@@ -3,6 +3,7 @@ import { ChevronDown, RefreshCw, Route } from 'lucide-react';
 import { runSceneCover, runSceneFilm, type RunSceneArtwork } from '../journey/runSceneArtwork';
 import { warmSceneImage, warmSceneRouteImages } from '../journey/runSceneMedia';
 import { markImageReady } from '../journey/imageLoading';
+import { imagePlaceholderStyle, useImagePlaceholder } from '../journey/useImagePlaceholder';
 import { getNextRunScenePreviewEntries, RUN_SCENE_SIDEBAR_TAGS } from '../journey/runSceneTags';
 import { getSceneContentRoute, runSceneImage, type RunSceneMode, type SceneContent } from '../journey/runScenes';
 import type { JourneyRoute } from '../journey/types';
@@ -46,6 +47,7 @@ function SceneFilm({ mode, paused, reduceMotion }: { mode: RunSceneArtwork; paus
   const [posterReady, setPosterReady] = useState(false);
   const showStill = reduceMotion || unavailable;
   const film = runSceneFilm(mode);
+  const posterPlaceholder = useImagePlaceholder(film.poster, !posterReady);
 
   useEffect(() => {
     if (showStill) setHasFrame(false);
@@ -113,6 +115,7 @@ function SceneFilm({ mode, paused, reduceMotion }: { mode: RunSceneArtwork; paus
         muted loop playsInline preload={paused ? 'none' : 'auto'} disablePictureInPicture
         onError={() => setUnavailable(true)} />}
       <img className={styles.scenePoster} src={film.poster} alt="" draggable={false} loading="eager"
+        style={imagePlaceholderStyle(posterPlaceholder)}
         fetchPriority="high" decoding="async" hidden={!showStill && hasFrame}
         onLoad={() => setPosterReady(true)}
         onError={event => {
@@ -152,6 +155,8 @@ function SceneRouteCover({ entry, route, priority = false, previous = false, isN
   const name = route.name.split('·')[0].trim();
   const src = runSceneImage(entry, 'card');
   const [failedSrc, setFailedSrc] = useState<string>();
+  const [loadedSrc, setLoadedSrc] = useState<string>();
+  const placeholder = useImagePlaceholder(src, loadedSrc !== src && failedSrc !== src);
   useEffect(() => {
     if (!failedSrc) return;
     const retry = () => setFailedSrc(undefined);
@@ -164,7 +169,8 @@ function SceneRouteCover({ entry, route, priority = false, previous = false, isN
       <Route className={styles.coverPlaceholder} size={28} aria-hidden="true" />
       {failedSrc !== src && (
         <img className={styles.image} src={src} alt="" decoding="async" draggable={false}
-          onLoad={() => markImageReady(src)}
+          style={imagePlaceholderStyle(placeholder)}
+          onLoad={() => { markImageReady(src); setLoadedSrc(src); }}
           onError={() => setFailedSrc(src)} loading={priority || previous ? 'eager' : 'lazy'} fetchPriority={priority ? 'auto' : 'low'} />
       )}
       <strong className={styles.sceneRouteName} data-long={name.length >= 8 || undefined}>{name}</strong>
