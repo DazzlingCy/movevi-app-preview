@@ -92,31 +92,26 @@ function placeLabels(atlas: Element, labels: HTMLSpanElement[]) {
   for (const { label, selected, priority, x, y, w, h } of pins) {
     let visible = false;
     if (priority < 3 || width > 710) {
-      const gap = selected ? h : 16;
-      const margin = priority === 3 ? 16 : 6;
+      const gap = selected ? h + 1 : 16;
+      const margin = priority === 3 ? 12 : 5;
       // Put the active name above its pin, clear of the raised overview controls.
       const below = !selected && y > height * .39 && y + gap + h / 2 < height * .9;
-      const preferred = below ? gap : -gap;
-      const offsets = [[0, preferred], [0, -preferred]];
-      // A sideways name keeps its dot visible in clusters such as Singapore and Kuala Lumpur.
-      if (priority === 1 || priority === 2) {
-        offsets.push([w / 2 + 9, 0], [-w / 2 - 9, 0]);
-      }
-      if (priority === 1) {
-        offsets.push([-w / 3, preferred], [w / 3, preferred], [-w / 3, -preferred], [w / 3, -preferred]);
-      }
-      for (const [dx, dy] of offsets) {
-        const start = x - w / 2 + dx;
-        const left = selected ? Math.max(12, Math.min(width - w - 12, start)) : start;
-        const right = left + w, top = y + dy - h / 2, bottom = top + h;
-        if (left < 6 || right > width - 6 || top < 6 || bottom > height - 6) continue;
-        if (placed.some(box => box.left < right + margin && box.right > left - margin
-          && box.top < bottom + margin && box.bottom > top - margin)) continue;
-        if (!selected && pins.some(p => p.x > left - 5 && p.x < right + 5 && p.y > top - 5 && p.y < bottom + 5)) continue;
-        placed.push({ left, right, top, bottom });
+      const directions = below ? [1, -1] : [-1, 1];
+      for (const shift of [0, -w / 3, w / 3]) {
+        const left = Math.max(12, Math.min(width - w - 12, x - w / 2 + shift));
+        const right = left + w;
+        const direction = directions.find(d => {
+          const top = y + d * gap - h / 2, bottom = top + h;
+          if (top < 6 || bottom > height - 6) return false;
+          if (placed.some(box => box.left < right + margin && box.right > left - margin
+            && box.top < bottom + margin && box.bottom > top - margin)) return false;
+          return selected || !pins.some(p => p.x > left - 3 && p.x < right + 3 && p.y > top - 3 && p.y < bottom + 3);
+        });
+        if (!direction) continue;
+        const top = y + direction * gap - h / 2;
+        placed.push({ left, right, top, bottom: top + h });
         label.style.setProperty('--shift', `${left + w / 2 - x}px`);
-        label.style.setProperty('--offset-y', `${dy}px`);
-        label.toggleAttribute('data-below', dy > 0);
+        label.toggleAttribute('data-below', direction > 0);
         visible = true;
         break;
       }
@@ -129,19 +124,17 @@ const Geography = memo(function Geography({ land, unlockedRegions }: { land?: La
   return (
     <>
       <defs>
-        <linearGradient id="home-land" x2=".15" y2="1">
-          <stop stopColor="#47789a" />
-          <stop offset=".58" stopColor="#315774" />
-          <stop offset="1" stopColor="#2b4f6e" />
+        <linearGradient id="home-land" x2="0" y2="1">
+          <stop stopColor="#5486a0" />
+          <stop offset="1" stopColor="#3c6480" />
         </linearGradient>
         <linearGradient id="home-lit" x2=".2" y2="1">
-          <stop stopColor="#67efd1" />
-          <stop offset="1" stopColor="#129e9e" />
+          <stop stopColor="#36e2be" />
+          <stop offset="1" stopColor="#0e9c99" />
         </linearGradient>
         <linearGradient id="home-locked" x2=".2" y2="1">
-          <stop stopColor="#89cfed" />
-          <stop offset=".5" stopColor="#65add6" />
-          <stop offset="1" stopColor="#4c8cb9" />
+          <stop stopColor="#8acfee" />
+          <stop offset="1" stopColor="#549ac4" />
         </linearGradient>
         <linearGradient id="home-grid" x2="0" y2="1">
           <stop stopColor="#9dcfff" stopOpacity="0" />
@@ -154,21 +147,21 @@ const Geography = memo(function Geography({ land, unlockedRegions }: { land?: La
         {[-30, 0, 30, 60].map(lat => <path key={lat} opacity=".075" d={`M0 ${projectCityMap(0, lat).y}h${MAP_WIDTH}`} />)}
         <path stroke="url(#home-grid)" d={Array.from({ length: 12 }, (_, i) => `M${MAP_WIDTH * i / 12} 0v${MAP_HEIGHT}`).join('')} />
       </g>
-      {land && <g fillOpacity=".94">
+      {land && <>
         <path d={land.base} fill="url(#home-land)" fillRule="evenodd"
-          stroke="#95d2ef" strokeWidth=".65" strokeOpacity=".55" strokeLinejoin="round" />
+          stroke="#86c2de" strokeWidth=".55" strokeOpacity=".6" strokeLinejoin="round" />
         <defs>
           {land.lit.map(({ id, d }) =>
             <path key={id} id={`region-${id}`} d={d} fillRule="evenodd" vectorEffect="non-scaling-stroke" />)}
         </defs>
-        <g fill="url(#home-lit)" stroke="#aeffeb" strokeWidth=".72" strokeOpacity=".82" strokeLinejoin="round">
+        <g fill="url(#home-lit)" stroke="#9affdf" strokeWidth=".48" strokeOpacity=".76" strokeLinejoin="round">
           {land.lit.map(({ id }) => {
             const locked = !unlockedRegions.has(id);
             return <use key={id} href={`#region-${id}`} data-region={id} data-locked={locked || undefined}
               fill={locked ? 'url(#home-locked)' : undefined} stroke={locked ? '#b1e2ef' : undefined} />;
           })}
         </g>
-      </g>}
+      </>}
     </>
   );
 });
@@ -269,8 +262,6 @@ export default memo(function WorldMap({ ref, savedView, gridHeading, state, acce
       <div className={styles.viewport} ref={viewport} tabIndex={0} role="group" aria-label="左右滑动查看地图"
         aria-description="双指或滚轮缩放，拖动平移，双击放大">
         <div className={styles.atlas} style={{ aspectRatio: `${MAP_WIDTH} / ${MAP_HEIGHT}` }}>
-          {/* Natural Earth starts at 90° N. Keep the sea floor visible, with just a hint of relief under the land. */}
-          <div aria-hidden="true" className={styles.terrain} style={{ top: `${projectCityMap(0, 90).y / MAP_HEIGHT * 100}%` }} />
           <svg viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} aria-hidden="true" onClick={event => {
             const region = (event.target as SVGElement).dataset.region;
             if (!region) return;
@@ -282,10 +273,12 @@ export default memo(function WorldMap({ ref, savedView, gridHeading, state, acce
           }}>
             <Geography land={land} unlockedRegions={unlockedRegions} />
           </svg>
+          {/* Natural Earth rasters start at 90° N. Align them with the SVG's padded projection. */}
+          <div aria-hidden="true" className={styles.terrain} style={{ top: `${projectCityMap(0, 90).y / MAP_HEIGHT * 100}%` }} />
           <svg viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} aria-hidden="true">
             {land && <g fill="none" strokeLinejoin="round" strokeLinecap="round">
-              <path d={land.mutedBorders} stroke="#102d49" strokeOpacity=".73" strokeWidth=".72" />
-              <path d={land.borders} stroke="#0b3252" strokeOpacity=".9" strokeWidth=".92" />
+              <path d={land.mutedBorders} stroke="#132f49" strokeOpacity=".66" strokeWidth=".7" />
+              <path d={land.borders} stroke="#0a2a44" strokeOpacity=".86" strokeWidth=".88" />
               {mapRegionIds(selectedCity.countryCode).map(id => publishedRegions.has(id) &&
                 <use key={id} href={`#region-${id}`} className={styles.highlight} />)}
             </g>}

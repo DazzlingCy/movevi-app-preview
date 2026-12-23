@@ -1,9 +1,9 @@
 .world:global(.page--home) {
   --side: clamp(12px, 3.6vw, 16px);
   background:
-    radial-gradient(ellipse 95% 48% at 4% 3%, #327f9d63, transparent),
-    radial-gradient(ellipse 85% 40% at 96% 21%, #294e8f61, transparent),
-    linear-gradient(166deg, #142e50, #0c2543 32%, #0d192f 51%, #090f1e 72%, #070b13);
+    radial-gradient(ellipse 88% 34% at 0 0, #4084a775, transparent),
+    radial-gradient(ellipse 85% 32% at 78% 18%, #21456e, transparent),
+    linear-gradient(170deg, #1c3659, #0c2543 34%, #0d1629 54%, #080b12 94%);
 }
 .body {
   min-height: 0;
@@ -41,7 +41,7 @@
   z-index: -1;
   inset: -24px 0 -170px;
   pointer-events: none;
-  background: linear-gradient(transparent, #0b1a335c 8%, #0b1a33c9 20%, #0c1a31e6 43%, transparent);
+  background: linear-gradient(transparent, #11233f9e 11%, #101f38cf 29%, #0d192de6 56%, transparent);
 }
 .sheet .heading h1, .sheet .cityTools { text-shadow: 0 1px 5px #05112499; }
 .sheet:not([data-grid]) .heading::before,
@@ -350,17 +350,11 @@
 .backdrop { z-index: -2; }
 /* Keep the landmarks in frame when cropping wide photos to portrait. */
 .card[data-home-city="tokyo"] .backdrop { object-position: 34% center; }
+/* Keep the tower just left of center so it stays visible in the half-card preview. */
 .card[data-home-city="paris"] .backdrop {
-  object-position: 66% center;
+  object-position: 76% center;
   transform-origin: right 10%;
-}
-/* Frame the tower in the visible half when Paris follows Tokyo. */
-.card[data-home-city="paris"]:not([data-selected]) .backdrop {
-  object-position: right center;
   transform: scale(1.16);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .card[data-home-city="paris"] .backdrop { transition: object-position .3s ease, transform .3s ease; }
 }
 .card[data-home-city="new-york"] .backdrop { object-position: 38% center; }
 .card[data-home-city="london"] .backdrop { object-position: 32% center; }

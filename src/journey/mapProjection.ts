@@ -3,10 +3,10 @@ export const MAP_HEIGHT = 200;
 
 export function mapWidths(width: number, height: number) {
   const available = height * MAP_WIDTH / MAP_HEIGHT;
-  // Open one 1.5x zoom step closer, keeping the city aligned to whole scroll pixels.
   const baseWidth = Math.round(Math.min(available * 1.25, width * 2.25));
-  const initial = Math.round(baseWidth * 1.5);
-  return { min: Math.min(available, width), initial, max: initial * 4 };
+  // Keep gesture limits independent of the closer opening and recenter view.
+  const referenceWidth = Math.round(baseWidth * 1.5);
+  return { min: Math.min(available, width), initial: Math.round(referenceWidth * 1.2), max: referenceWidth * 4 };
 }
 
 // Express the pointer in map coordinates before resizing. Include the empty
