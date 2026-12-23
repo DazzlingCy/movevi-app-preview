@@ -5,7 +5,7 @@
   width: 100%;
   min-width: 0;
   min-height: 0;
-  background: radial-gradient(ellipse 85% 52% at 52% 48%, #2776a245, transparent);
+  background: radial-gradient(ellipse 82% 50% at 56% 47%, #1e7ca252, transparent);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -22,10 +22,10 @@
   scrollbar-width: none;
   overscroll-behavior: contain;
   mask-image:
-    linear-gradient(to bottom, transparent, #0009 4%, #000 11%,
-      #000 calc(100% - 112px), #000e calc(100% - 80px),
-      #0009 calc(100% - 56px), #0005 calc(100% - 28px), transparent),
-    linear-gradient(to right, transparent, #000b 2%, #000 6%, #000 94%, #000b 98%, transparent);
+    linear-gradient(to bottom, transparent, #000b 5%, #000 12%,
+      #000 calc(100% - 116px), #000e calc(100% - 88px),
+      #0008 calc(100% - 56px), #0003 calc(100% - 26px), transparent),
+    linear-gradient(to right, #0003, #000d 3%, #000 7% 93%, #000d 97%, #0003);
   mask-composite: intersect;
   cursor: grab;
 }
@@ -49,11 +49,11 @@
   mask-image: var(--meridian-fade);
 }
 .highlight {
-  fill: #c2bcff;
-  fill-opacity: .34;
-  stroke: #f2efff;
-  stroke-width: 1.1;
-  stroke-opacity: .88;
+  fill: #b8adff;
+  fill-opacity: .53;
+  stroke: #f1edff;
+  stroke-width: 1.25;
+  stroke-opacity: .94;
 }
 @media (prefers-reduced-motion: no-preference) {
   .highlight { animation: focusRegion .18s ease-out; }
@@ -68,7 +68,7 @@
   inset: 0;
   pointer-events: none;
   background: url('/globe/world-relief.webp') top center / 100% auto no-repeat;
-  opacity: .065;
+  opacity: .42;
   mask-image: linear-gradient(transparent, #000 10%, #000 81%, transparent 97%), var(--meridian-fade);
   mask-composite: intersect;
 }
@@ -121,25 +121,26 @@
   }
 }
 .point[data-locked] {
-  background: #dcf7ff;
-  border-color: #143953;
-  box-shadow: 0 0 0 1px #b1efff40;
+  background: #ebfcff;
+  border-color: #113955;
 }
+.point[data-minor]:where([data-locked]:not([data-selected])) { opacity: .84; }
+.point[data-locked]:where(:not([data-minor], [data-selected])) { box-shadow: 0 0 0 1.5px #b1efff38; }
 .point[data-completed] {
   z-index: 1;
   width: clamp(8px, 1.4cqw, 10px);
   rotate: 45deg;
-  border-radius: 2px;
-  border-color: #075346;
-  background: linear-gradient(135deg, #cbffef, #4affbf);
-  box-shadow: 0 0 0 1px #cbfff599, 0 0 7px #36ffc7a8;
+  border-radius: 2.5px;
+  border-color: #094f50;
+  background: linear-gradient(135deg, #ecfff7, #54ffca);
+  box-shadow: 0 0 0 2px #78ffdb4a, 0 1px 4px #0633375e;
 }
 .point[data-selected] {
   z-index: 2;
   border: 2px solid #fff;
-  box-shadow: 0 0 0 4px #a993ff69, 0 0 0 8px #aa93ff30, 0 0 14px 3px #786bffd1;
+  box-shadow: 0 0 0 4px #8a7bffd9, 0 0 0 9px #aca3ff48, 0 0 18px 5px #7167ffd1;
 }
-.point[data-selected]:not([data-completed]) { width: 10px; height: 10px; background: #9682ff; }
+.point[data-selected]:not([data-completed]) { width: 11px; height: 11px; background: #7864f6; }
 .point[data-selected][data-completed] {
   width: 12px;
   border-radius: 3px;
@@ -150,8 +151,6 @@
   .point[data-selected][data-completed] { width: 10px; border-width: 1.5px; }
 }
 .marker {
-  --distance: 16px;
-  --direction: -1;
   --tip: 100%;
   position: absolute;
   z-index: 1;
@@ -166,9 +165,9 @@
   color: #f4f7ff;
   font-size: clamp(11px, 3.05vw, 12px);
   line-height: 16px;
-  font-weight: 600;
+  font-weight: 550;
   white-space: nowrap;
-  text-shadow: 0 1px 2px #071a2c, 0 0 4px #06172d;
+  text-shadow: 0 1px 3px #04152ce6;
 }
 .marker span {
   position: absolute;
@@ -178,20 +177,26 @@
   width: max-content;
   padding: 1px 5px;
   border-radius: 5px;
-  transform: translate(-50%, calc(-50% + var(--distance) * var(--direction)));
+  transform: translate(-50%, calc(-50% + var(--offset-y, -16px)));
   transition: opacity .14s, color .2s, background-color .2s;
 }
 .marker[aria-pressed="false"] span {
   paint-order: stroke fill;
-  -webkit-text-stroke: 2.5px #09213ac7;
+  -webkit-text-stroke: 1.6px #072644bf;
 }
 .marker span:is([data-clipped], [data-overlap]) { opacity: 0; pointer-events: none; }
-.marker[data-completed][aria-pressed="false"] span { color: #a1ffdd; background: #092f42ab; }
-.marker[data-locked][aria-pressed="false"] span { color: #e2f5ff; }
-.marker span[data-below] { --direction: 1; --tip: 0%; }
+.marker[data-completed][aria-pressed="false"] span {
+  color: #a4ffdf;
+  background: #062f3dd9;
+  font-weight: 600;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+.marker[data-locked][aria-pressed="false"] span { color: #f1faff; }
+.marker span[data-below] { --tip: 0%; }
 .marker:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 .marker:active { color: #bfbaff; }
-.marker[aria-pressed="true"] { --distance: 26px; z-index: 3; }
+.marker[aria-pressed="true"] { z-index: 3; }
 @media (prefers-reduced-motion: no-preference) {
   .point[data-selected] { animation: locate .28s ease-out; }
 }
@@ -200,16 +205,16 @@
   65% { scale: 1.12; }
 }
 .marker[aria-pressed="true"] span {
-  min-width: 44px;
-  padding: 5px 10px;
-  border-radius: 10px;
-  background: linear-gradient(#eae7ff, #c8c0ff);
+  min-width: 50px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: linear-gradient(#f6f4ff, #cfcaff);
   color: #1c1740;
   font-size: 13px;
   font-weight: 650;
   line-height: 16px;
   text-shadow: none;
-  box-shadow: inset 0 1px #ffffffb0, 0 3px 10px #080e325c;
+  box-shadow: inset 0 0 0 1px #ffffff5e, 0 3px 10px #080e3270;
 }
 .marker[aria-pressed="true"] span::before {
   content: "";
@@ -219,7 +224,7 @@
   width: 7px;
   height: 7px;
   border-radius: 1.5px;
-  background: linear-gradient(to bottom, #eae7ff, #c8c0ff) 50% var(--tip) / 100% 26px;
+  background: linear-gradient(#f6f4ff, #cfcaff) 50% var(--tip) / 100% 28px;
   translate: -50% -50%;
   rotate: 45deg;
   z-index: -1;
@@ -228,8 +233,7 @@
   .marker span { transition: none; }
 }
 @media (max-height: 700px) {
-  .marker[aria-pressed="true"] { --distance: 22px; }
-  .marker[aria-pressed="true"] span { padding-block: 3px; }
+  .marker[aria-pressed="true"] span { padding-block: 4px; }
 }
 @media (max-height: 510px) {
   .marker { font-size: 10px; }

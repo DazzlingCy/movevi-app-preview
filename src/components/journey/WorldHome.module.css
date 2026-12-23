@@ -1,9 +1,9 @@
 .world:global(.page--home) {
   --side: clamp(12px, 3.6vw, 16px);
   background:
-    radial-gradient(ellipse 88% 34% at 0 0, #4084a775, transparent),
-    radial-gradient(ellipse 85% 32% at 78% 18%, #21456e, transparent),
-    linear-gradient(170deg, #1c3659, #0c2543 34%, #0d1629 54%, #080b12 94%);
+    radial-gradient(ellipse 95% 48% at 4% 3%, #327f9d63, transparent),
+    radial-gradient(ellipse 85% 40% at 96% 21%, #294e8f61, transparent),
+    linear-gradient(166deg, #142e50, #0c2543 32%, #0d192f 51%, #090f1e 72%, #070b13);
 }
 .body {
   min-height: 0;
@@ -41,7 +41,7 @@
   z-index: -1;
   inset: -24px 0 -170px;
   pointer-events: none;
-  background: linear-gradient(transparent, #11233f9e 11%, #101f38cf 29%, #0d192de6 56%, transparent);
+  background: linear-gradient(transparent, #0b1a335c 8%, #0b1a33c9 20%, #0c1a31e6 43%, transparent);
 }
 .sheet .heading h1, .sheet .cityTools { text-shadow: 0 1px 5px #05112499; }
 .sheet:not([data-grid]) .heading::before,
@@ -85,8 +85,8 @@
   touch-action: manipulation;
 }
 .continents button[aria-pressed="true"] {
-  background: linear-gradient(130deg, #dedbff, #b9b5ff) padding-box;
-  color: #171c38;
+  background: linear-gradient(125deg, #e6e3ff, #bab7ff) padding-box;
+  color: #161d3a;
   font-weight: 600;
 }
 .continents button:active { opacity: .7; }
@@ -115,9 +115,9 @@
 }
 .heading h1 {
   margin: 0;
-  font-size: 19px;
+  font-size: 20px;
   line-height: 1.35;
-  font-weight: 600;
+  font-weight: 650;
   color: #f7f9ff;
 }
 .heading button {
@@ -145,8 +145,8 @@
   z-index: -1;
   inset: 5px 0;
   border-radius: 24px;
-  background: linear-gradient(160deg, #b2d6ff2b, #c5d4ff0f);
-  box-shadow: inset 0 1px #ffffff2b, inset 0 0 0 1px #ccdeff20, 0 3px 10px #040a161f;
+  background: linear-gradient(155deg, #abd1ff26, #b6c9ff0a), #09182c85;
+  box-shadow: inset 0 1px #ffffff24, inset 0 0 0 1px #ccdeff30, 0 3px 10px #040a161f;
 }
 .cityTools button {
   position: relative;
@@ -157,7 +157,8 @@
 }
 .cityTools .overviewButton { padding-inline: 11px 14px; }
 .recenter { width: 44px; }
-.recenter svg { width: 17px; height: 17px; color: #cedaff; }
+.recenter svg { width: 18px; height: 18px; color: #e3ebff; }
+.cityTools .overviewButton svg { width: 15px; height: 15px; }
 .recenter::after {
   content: "";
   position: absolute;
@@ -170,7 +171,7 @@
 .heading .cityTools button:active { color: #c8c6ff; opacity: 1; }
 .cityTools button:active svg { transform: scale(.86); }
 .cityTools button:focus-visible { border-radius: 22px; }
-.cityCount { font-size: 12px; color: #aab4c9; }
+.cityCount { font-size: 12px; color: #bbc9de; font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: no-preference) {
   /* Both scroll views stay bottom-aligned. Native transitions can reverse
@@ -234,7 +235,7 @@
 .overviewPhoto { object-fit: cover; }
 .overviewList [data-locked] .overviewPhoto,
 .card[data-locked] .backdrop {
-  filter: saturate(.78);
+  filter: saturate(.84);
 }
 .overviewList button::after {
   content: "";
@@ -270,8 +271,8 @@
 }
 .overviewList [data-locked] > svg, .card[data-locked] .status {
   color: #fff;
-  background: #242b36bf;
-  box-shadow: inset 0 0 0 1px #ffffff38;
+  background: #0e192cb0;
+  box-shadow: inset 0 0 0 1px #ffffff42;
 }
 .overviewList button[aria-current]::after {
   box-shadow: inset 0 0 0 2px #d4d0ff, inset 0 0 0 3px #19153580;
@@ -370,20 +371,24 @@
 .card[data-home-city="xian"] .backdrop { object-position: 14% center; }
 .card::before {
   content: "";
+  /* Tie the photo scrim to the copy, leaving the skyline clear on tall cards. */
   background:
-    linear-gradient(0deg, #080e1cf7, #081123e0 23%, #071225a3 41%, transparent 65%),
-    linear-gradient(148deg, #05112940, transparent 42%);
+    linear-gradient(0deg, #070d1af5, #071120e3 31%, #08132999 61%, transparent)
+      bottom / 100% min(100%, calc(var(--action-height) + var(--action-gap) + 140px)) no-repeat,
+    linear-gradient(150deg, #05112940, transparent 35%);
+  transition: opacity .24s ease;
 }
+.card:not([data-selected])::before { opacity: .86; }
 .card::after {
   content: "";
   z-index: 1;
   border-radius: inherit;
-  box-shadow: inset 0 1px #ffffff80, inset 0 0 0 1px #c6c9ffa1;
-  opacity: .24;
+  box-shadow: inset 0 1px #ffffff75, inset 0 0 0 1px #c6d7ff92;
+  opacity: .32;
   transition: opacity .22s ease;
 }
 .card[data-selected]::after {
-  box-shadow: inset 0 1px #ffffff8a, inset 0 0 0 1.5px #c6c9ffab;
+  box-shadow: inset 0 1px #ffffffa8, inset 0 0 0 1.5px #bfbdffb3;
   opacity: 1;
 }
 .card[data-selected][data-finished]::after { box-shadow: inset 0 0 0 1.5px #77dcc2a8; }
@@ -407,10 +412,10 @@
 .status svg { width: 14px; height: 14px; }
 .card[data-current] .status, .card[data-finished] .status { padding: 0 10px; gap: 4px; }
 .card[data-current]:not([data-finished]) .status {
-  background: linear-gradient(110deg, #131935d9, #152b4ab8);
-  box-shadow: inset 0 0 0 1px #ffffff3b, 0 2px 6px #06133217;
+  background: linear-gradient(110deg, #172348dc, #15294caa);
+  box-shadow: inset 0 0 0 1px #ffffff4d, 0 2px 6px #06133217;
 }
-.card[data-current] .status svg { color: #e3dfff; }
+.card[data-current] .status svg { color: #dcd9ff; fill: #a399ff4d; }
 [data-finished] .status {
   color: #083b31;
   background: #9bf0d5;
@@ -419,15 +424,20 @@
 .overviewList .status { height: clamp(16px, 6.6cqh, 20px); padding: 0 6px; font-size: 10px; }
 .sheet .overviewList button {
   --inset: clamp(7px, 2.2cqw, 9px);
-  border-radius: 6px;
+  border-radius: 8px;
 }
 .sheet .overviewCaption {
-  font-weight: 600;
-  background: linear-gradient(transparent, #060c1899 52%, #050a14ed);
+  font-weight: 650;
+  padding-inline: var(--inset);
+  background: linear-gradient(transparent, #050f2066 32%, #060e1dc9 70%, #050c18ed);
 }
 .sheet .overviewCaption:not([data-compact]) { font-size: clamp(13px, 4cqw, 15px); }
-.sheet .overviewCaption small { margin-top: 3px; color: #d2d9e5; }
-.sheet .overviewList button > svg { width: 17px; height: 17px; }
+.sheet .overviewCaption small { margin-top: 2px; color: #d5deee; }
+.sheet .overviewList button > svg { width: 18px; height: 18px; stroke-width: 1.9; }
+.sheet .overviewList button[data-finished]::after { box-shadow: inset 0 0 0 1px #8dffdc94; }
+.sheet .overviewList button[aria-current]::after {
+  box-shadow: inset 0 0 0 2px #ccc8ff, inset 0 0 0 3px #1c1e4580;
+}
 .sheet .overviewList button > .currentPin {
   left: var(--inset);
   right: auto;
@@ -436,6 +446,8 @@
   stroke-width: 2.5;
   box-shadow: 0 1px 4px #080e1c59;
 }
+.sheet .overviewList [data-overview-city="tokyo"] .overviewPhoto { object-position: 34% center; }
+.sheet .overviewList [data-overview-city="paris"] .overviewPhoto { object-position: 66% center; }
 .sheet .overviewList .status { height: 17px; }
 @container (height < 265px) {
   .overviewCaption { font-size: 13px; }
@@ -466,29 +478,32 @@
   font-weight: 500;
   transition: opacity .15s;
 }
-.cityName svg {
-  align-self: center;
-  width: 17px;
-  height: 17px;
-  margin-left: auto;
-  color: #f4f6ff;
-}
 .meta {
+  position: relative;
   margin-top: 6px;
   display: flex;
   align-items: center;
-  gap: 4cqw;
-  color: #e4e9f5;
-  font-size: clamp(11px, 6.1cqw, 13px);
+  gap: 3.5cqw;
+  color: #edf3ff;
+  font-size: clamp(11px, 5.75cqw, 13px);
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 1px 5px #000a;
   white-space: nowrap;
 }
-.runners {
+.routeCount, .runners {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  transition: opacity .15s;
+}
+.routeCount { font-weight: 550; }
+.neighborCountry {
+  position: absolute;
+  left: 0;
+  font-size: 1.12em;
+  color: #e1e8f6;
+  opacity: 0;
   transition: opacity .15s;
 }
 .runners::before {
@@ -496,9 +511,16 @@
   height: .85em;
   width: 1px;
   background: #ffffff50;
-  margin-right: calc(4cqw - 4px);
+  margin-right: calc(3.5cqw - 4px);
 }
-.runners svg { width: 1.1em; height: 1.1em; }
+.meta svg { width: 1.1em; height: 1.1em; color: #d9e4ff; }
+.card[data-current] .routeCount svg { color: #cdc8ff; }
+.card[data-finished] .routeCount svg { color: #9bf0d5; }
+@container (width < 190px) {
+  .routeCount svg { display: none; }
+  .meta { gap: 2.5cqw; }
+  .runners::before { margin-right: 1px; }
+}
 .routeProgress {
   position: absolute;
   top: calc(100% + var(--action-gap) / 2 - 2px);
@@ -514,8 +536,8 @@
   background: #d2ddff3d;
 }
 .routeProgress [data-done] {
-  background: linear-gradient(#dedbff, #aca6fc);
-  box-shadow: 0 0 6px #b8afff3d;
+  background: #cdc8ff;
+  box-shadow: 0 0 5px #a296ff4d;
 }
 .action {
   display: flex;
@@ -529,9 +551,9 @@
   gap: 7px;
   margin-top: var(--action-gap);
   border-radius: 30px;
-  background: linear-gradient(115deg, #dceaff29, #c6d4ff17);
-  box-shadow: inset 0 1px #ffffff1a, inset 0 0 0 1px #e3edff30;
-  font-size: 14px;
+  background: linear-gradient(115deg, #dceaff36, #c6d4ff1f);
+  box-shadow: inset 0 1px #ffffff1a, inset 0 0 0 1px #e3edff38;
+  font-size: 15px;
   font-weight: 600;
   transition: opacity .18s, transform .24s ease;
 }
@@ -540,9 +562,9 @@
   position: relative;
   z-index: 3;
   touch-action: manipulation;
-  background: linear-gradient(110deg, #d7d4ff, #b5afff);
-  box-shadow: inset 0 1px #ffffff94, 0 3px 14px #867afc26;
-  color: #181734;
+  background: linear-gradient(110deg, #dedcff, #b6afff);
+  box-shadow: inset 0 1px #ffffffad, 0 4px 14px #8274fb33;
+  color: #141735;
 }
 .card button.action svg { width: 17px; height: 17px; }
 .card button.action:active { transform: scale(.97); }
@@ -557,7 +579,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.card:not([data-selected]) :is(.runners, .cityName small, .action, .routeProgress) { opacity: 0; }
+.card:not([data-selected]) :is(.routeCount, .runners, .cityName small, .action, .routeProgress) { opacity: 0; }
+.card:not([data-selected]) .neighborCountry { opacity: 1; }
 .card:not([data-selected]) .action { transform: translateY(8px); }
 .card:has(+ .card:last-child[data-selected]) .caption {
   transform: translate(55%, calc(var(--action-height) + var(--action-gap))) scale(.84);
@@ -699,5 +722,5 @@
   .body { grid-template-rows: clamp(112px, 35dvh, 170px) auto; overflow-y: auto; scrollbar-width: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .card::after, .caption, .cityName small, .action, .runners, .routeProgress { transition: none; }
+  .card::before, .card::after, .caption, .cityName small, .action, .routeCount, .neighborCountry, .runners, .routeProgress { transition: none; }
 }

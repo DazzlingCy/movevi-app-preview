@@ -338,6 +338,10 @@ function homeCardPreview(city: JourneyCity) {
   return landmark ? resolveRecommendationCover(landmark.src, 'list') : resolveCityCover(cityImageSource(city), 'grid');
 }
 
+function cityRegionLabel(city: JourneyCity) {
+  return city.countryName === city.name ? city.continent : city.countryName;
+}
+
 const JourneyCard = memo(function JourneyCard({ state, city, onRoutes, selected, locked, coverMode, isNew }:
   Pick<HomePageProps, 'state' | 'city' | 'onRoutes'> & {
     key?: string; selected: boolean; locked: boolean; coverMode: RailCoverMode; isNew: boolean;
@@ -345,6 +349,7 @@ const JourneyCard = memo(function JourneyCard({ state, city, onRoutes, selected,
   const [fullLoaded, setFullLoaded] = useState(false);
   const full = homeCardCover(city);
   const preview = homeCardPreview(city);
+  const region = cityRegionLabel(city);
   const useFull = coverMode === 'full' || fullLoaded;
   const current = state.currentCityId === city.id;
   const count = getCompletedRouteIds(state, city.id).length;
@@ -365,7 +370,7 @@ const JourneyCard = memo(function JourneyCard({ state, city, onRoutes, selected,
       data-selected={selected || undefined} data-current={current || undefined} data-finished={finished || undefined}
       data-upcoming={!!release || undefined}>
       <button type="button" className={homeStyles.cardLink} disabled={!!release} onClick={openRoutes}
-        aria-label={`${city.name}，${city.countryName}，${status}，${detail}${release ? '' : '，' + runners + '，' + action}`} />
+        aria-label={`${city.name}，${region}，${status}，${detail}${release ? '' : '，' + runners + '，' + action}`} />
       {coverMode !== 'none' && <CityImage className={homeStyles.backdrop} src={cityImageFor(city)}
         optimizedSrc={useFull ? full : preview} previewSrc={useFull ? preview : undefined}
         alt="" loading={useFull ? 'eager' : 'lazy'} fetchPriority={selected ? 'high' : 'low'}
@@ -377,12 +382,12 @@ const JourneyCard = memo(function JourneyCard({ state, city, onRoutes, selected,
       <span className={homeStyles.caption} aria-hidden="true">
         <span className={homeStyles.cityName}>
           <strong data-long={city.name.length > 3 || undefined} data-compact={city.name.length >= 6 || undefined}>{city.name}</strong>
-          <small>{city.countryName}</small>
-          {showStart && <ChevronRight aria-hidden="true" />}
+          <small>{region}</small>
         </span>
         <span className={homeStyles.meta}>
-          <span>{detail}</span>
+          <span className={homeStyles.routeCount}>{!release && <Route aria-hidden="true" />}{detail}</span>
           {!release && <span className={homeStyles.runners}><UsersRound aria-hidden="true" />{runners}</span>}
+          <span className={homeStyles.neighborCountry}>{region}</span>
         </span>
         {current && !finished && (
           <span className={homeStyles.routeProgress} aria-hidden="true">
@@ -408,16 +413,17 @@ const CityTile = memo(function CityTile({ city, selected, current, finished, loc
   current?: boolean; choosing?: boolean; loadCover?: boolean;
 }) {
   const upcoming = !!getCityRouteReleaseDate(city.id);
+  const region = cityRegionLabel(city);
   const status = finished ? '已完成' : upcoming ? '即将开放' : locked ? '未解锁' : current ? '当前目的地' : '可选下一站';
   return (
     <button type="button" data-overview-city={city.id} aria-current={!choosing && selected ? true : undefined}
       aria-pressed={choosing ? selected : undefined} disabled={upcoming}
       data-locked={locked || undefined} data-finished={finished || undefined}
-      onClick={() => onSelect(city.id)} aria-label={choosing ? `选择${city.name}作为下一站，${city.countryName}` : `${city.name}，${city.countryName}，${status}${upcoming ? '' : '，查看路线'}`}>
+      onClick={() => onSelect(city.id)} aria-label={choosing ? `选择${city.name}作为下一站，${region}` : `${city.name}，${region}，${status}${upcoming ? '' : '，查看路线'}`}>
       {loadCover && <CityImage className={homeStyles.overviewPhoto} src={cityImageFor(city)}
         optimizedSrc={resolveCityCover(cityImageSource(city), 'grid')} alt="" loading="lazy" />}
       <span className={homeStyles.overviewCaption} data-compact={city.name.length >= 6 || undefined}>
-        {city.name}<small>{city.countryName}</small>
+        {city.name}<small>{region}</small>
       </span>
       {finished && <span className={homeStyles.status}>已完成</span>}
       {current && !finished && <MapPin className={homeStyles.currentPin} aria-hidden="true" />}
