@@ -43,9 +43,8 @@
   pointer-events: none;
   background: linear-gradient(transparent, #11233f9e 11%, #101f38cf 29%, #0d192de6 56%, transparent);
 }
-.sheet .heading h1, .sheet .cityTools { text-shadow: 0 1px 5px #05112499; }
-.sheet:not([data-grid]) .heading::before,
-.sheet:not([data-grid]) .cityCount { opacity: 0; }
+.sheet .cityHeading, .sheet .cityTools { text-shadow: 0 1px 5px #05112499; }
+.sheet:not([data-grid]) .heading::before { opacity: 0; }
 .cityViews {
   display: grid;
   z-index: 2;
@@ -172,6 +171,21 @@
 .cityTools button:active svg { transform: scale(.86); }
 .cityTools button:focus-visible { border-radius: 22px; }
 .cityCount { font-size: 12px; color: #bbc9de; font-variant-numeric: tabular-nums; }
+.cityHeading { display: flex; align-items: baseline; gap: 9px; white-space: nowrap; }
+.countryCount { color: #bbc9de; font-size: 15px; line-height: 1.1; font-weight: 500; font-variant-numeric: tabular-nums; }
+.countryCount strong { margin-right: 2px; color: #a8f5e6; font-size: 18px; font-weight: 650; }
+.heading:has(.chooseNext) .cityHeading {
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.2;
+}
+.heading:has(.chooseNext) h1 { font-size: 17px; }
+@container (width < 365px) {
+  .sheet .heading, .cityHeading { gap: 6px; }
+  .countryCount { font-size: 14px; }
+  .countryCount strong { font-size: 16px; }
+  .sheet .cityTools .overviewButton { padding-inline: 8px 10px; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   /* Both scroll views stay bottom-aligned. Native transitions can reverse
@@ -183,8 +197,6 @@
   }
   .sheet .heading { transition: var(--slide); }
   .sheet:not([data-reduced-motion]) .heading::before { transition: opacity .16s ease-out; }
-  .sheet .cityCount { transition: var(--appear); }
-  .sheet:not([data-grid]) .cityCount { transition: var(--vanish); }
   .continents, .cityViews > * { transition: var(--slide), var(--appear); }
   .continents[inert], .cityViews > [inert] { transition: var(--slide), var(--vanish); }
   .picker .overviewList {

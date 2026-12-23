@@ -17,6 +17,7 @@ export function getHomeCityList(state: JourneyState): JourneyCity[] {
 }
 
 const publishedCities = JOURNEY_CITIES.filter(city => hasPublishedCityRoutes(city.id));
+export const publishedCountryCount = new Set(publishedCities.map(city => city.countryCode)).size;
 export const publishedRegions = new Set(publishedCities.flatMap(city => mapRegionIds(city.countryCode)));
 
 // Browsing a card does not unlock its destination.

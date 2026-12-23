@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { feature } from 'topojson-client';
 import { JOURNEY_CITIES, hasPublishedCityRoutes } from './data';
 import { createDemoJourneyState, createPrototypeJourneyState, getRouteStatus } from './state';
-import { getHomeCityAccess, getHomeCityList, nearestPublishedCity, publishedRegions } from './homeCities';
+import { getHomeCityAccess, getHomeCityList, nearestPublishedCity, publishedCountryCount, publishedRegions } from './homeCities';
 import { getCityRouteSequence } from './routeList';
 import { cityMapRing, mapWidths, MAP_HEIGHT, MAP_WIDTH, projectCityMap, zoomAnchor } from './mapProjection';
 
@@ -24,9 +24,10 @@ test('the phone atlas includes every published region and keeps coastlines close
 });
 
 test('published regions follow the catalogue, independent of personal progress', () => {
+  const published = JOURNEY_CITIES.filter(city => hasPublishedCityRoutes(city.id));
+  assert.equal(publishedCountryCount, new Set(published.map(city => city.countryName)).size);
   for (const { countryCode } of JOURNEY_CITIES) {
-    const published = JOURNEY_CITIES.some(city => city.countryCode === countryCode && hasPublishedCityRoutes(city.id));
-    assert.equal(publishedRegions.has(countryCode), published);
+    assert.equal(publishedRegions.has(countryCode), published.some(city => city.countryCode === countryCode));
   }
   assert.equal(publishedRegions.has('158'), publishedRegions.has('156'));
 });

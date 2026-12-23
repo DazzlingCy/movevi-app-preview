@@ -192,7 +192,7 @@ export default function EventsTab({ rewards, onRun, onToast, onSelectMedalLotter
   const headingId = useId();
   const activities = [
     { name: '百人百城计划', description: '打卡全球城市，圆梦旅行大奖', icon: Globe2, theme: 'red', select: onSelectHundredCities },
-    { name: cityRelayPreview ? MILEAGE_TEAM_NAME : '环球搭子小队', description: cityRelayPreview ? `组队跑步达标，每人最高领 ${maxMileageTeamReward} 金币` : '双人异步解锁，金币翻倍', icon: Users, theme: 'sand', select: onSelectTeamRelay, hidden: false },
+    { name: cityRelayPreview ? MILEAGE_TEAM_NAME : '环球搭子小队', description: cityRelayPreview ? `组队跑步达标，每人最高领 ${maxMileageTeamReward} 金币` : '双人异步解锁，金币翻倍', icon: Users, theme: 'sand', select: onSelectTeamRelay, hidden: cityRelayPreview },
   ].filter(activity => !activity.hidden);
   const routeCount = Math.min(rewards.today.routes.size, ROUTE_REWARDS.length);
   const amount = tier === 'custom' ? customAmount : tier;

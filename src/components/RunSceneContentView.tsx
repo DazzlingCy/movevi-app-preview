@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
-import { ChevronDown, RefreshCw, Route } from 'lucide-react';
+import { ChevronDown, RefreshCw, Route, UsersRound } from 'lucide-react';
+import { getDemoRouteRunnerCount, getRouteRunners } from '../data/routeRunners';
 import { runSceneCover, runSceneFilm, type RunSceneArtwork } from '../journey/runSceneArtwork';
 import { warmSceneImage, warmSceneRouteImages } from '../journey/runSceneMedia';
 import { markImageReady } from '../journey/imageLoading';
@@ -26,6 +27,7 @@ interface Props {
 interface SceneRouteCard {
   entry: SceneContent;
   route: JourneyRoute;
+  runnerLabel?: string;
 }
 
 interface RefreshResult {
@@ -127,30 +129,29 @@ function SceneFilm({ mode, paused, reduceMotion }: { mode: RunSceneArtwork; paus
   );
 }
 
-export function SceneRouteButton({ entry, route, priority, previous, isNew, showMetrics, onClick }: SceneRouteCard & {
+export function SceneRouteButton({ entry, route, priority, previous, isNew, runnerLabel, onClick }: SceneRouteCard & {
   priority: boolean;
   previous?: SceneRouteCard;
   isNew?: boolean;
-  showMetrics?: boolean;
   onClick: () => void;
 }) {
   const name = route.name.replace(/\s*·\s*/g, ' ');
   return (
-    <button className={styles.sceneCard} type="button" aria-label={showMetrics ? `${name}，${route.distanceKm} 公里，${route.durationMinutes} 分钟` : name}
+    <button className={styles.sceneCard} type="button" aria-label={runnerLabel ? `${name}，${route.distanceKm} 公里，${route.durationMinutes} 分钟，${runnerLabel}` : name}
       aria-description={isNew ? '本次刷新换入的路线' : undefined} onClick={() => {
         void warmSceneImage(runSceneImage(entry), 'high');
         onClick();
       }}>
       <span className={styles.sceneCardFaces}>
-        {previous && <SceneRouteCover {...previous} previous showMetrics={showMetrics} />}
-        <SceneRouteCover entry={entry} route={route} priority={priority} isNew={isNew} showMetrics={showMetrics} />
+        {previous && <SceneRouteCover {...previous} previous />}
+        <SceneRouteCover entry={entry} route={route} priority={priority} isNew={isNew} runnerLabel={runnerLabel} />
       </span>
     </button>
   );
 }
 
-function SceneRouteCover({ entry, route, priority = false, previous = false, isNew = false, showMetrics }: SceneRouteCard & {
-  priority?: boolean; previous?: boolean; isNew?: boolean; showMetrics?: boolean;
+function SceneRouteCover({ entry, route, priority = false, previous = false, isNew = false, runnerLabel }: SceneRouteCard & {
+  priority?: boolean; previous?: boolean; isNew?: boolean;
 }) {
   const name = route.name.split('·')[0].trim();
   const src = runSceneImage(entry, 'card');
@@ -173,11 +174,16 @@ function SceneRouteCover({ entry, route, priority = false, previous = false, isN
           onLoad={() => { markImageReady(src); setLoadedSrc(src); }}
           onError={() => setFailedSrc(src)} loading={priority || previous ? 'eager' : 'lazy'} fetchPriority={priority ? 'auto' : 'low'} />
       )}
+      {runnerLabel && (
+        <span className={styles.sceneBadges}>
+          <span className={styles.routeRunners}>{runnerLabel}</span>
+          {isNew && <span className={styles.sceneNewRouteTag} aria-hidden="true">新</span>}
+        </span>
+      )}
       <strong className={styles.sceneRouteName} data-long={name.length >= 8 || undefined}>{name}</strong>
-      {showMetrics && (
+      {runnerLabel && (
         <span className={styles.sceneRouteMetrics}>{route.distanceKm} km · {route.durationMinutes} 分钟</span>
       )}
-      {isNew && <span className={styles.sceneNewRouteTag} aria-hidden="true">新</span>}
     </span>
   );
 }
@@ -203,7 +209,7 @@ export default function RunSceneContentView({ scene, reduceMotion, scenePickerOp
   } as CSSProperties;
   const routes = useMemo(() => scene.entries.flatMap(entry => {
     const route = getSceneContentRoute(entry);
-    return route ? [{ entry, route }] : [];
+    return route ? [{ entry, route, runnerLabel: getRouteRunners(getDemoRouteRunnerCount(route.id)).label }] : [];
   }), [scene.entries]);
 
   useLayoutEffect(() => {
@@ -314,7 +320,12 @@ export default function RunSceneContentView({ scene, reduceMotion, scenePickerOp
           <div className={styles.sceneHero} key={scene.id}>
             <div className={styles.sceneIntro}>
               <h1>{scene.label}</h1>
-              {artwork && <p>{artwork.description}</p>}
+              {artwork && <>
+                <p>{artwork.description}</p>
+                <span className={styles.runnerTotal}>
+                  <UsersRound aria-hidden="true" />{getRouteRunners(artwork.demoRunnerCount).label}
+                </span>
+              </>}
             </div>
             {artwork && <SceneFilm mode={artwork.cover} paused={scenePickerOpen || covered} reduceMotion={reduceMotion} />}
           </div>
@@ -340,7 +351,7 @@ export default function RunSceneContentView({ scene, reduceMotion, scenePickerOp
                     focusAfterRefresh.current = buttons.findIndex(button => button === event.target);
                     refreshRoutes();
                   }}>
-                  {routes.map(({ entry, route }, index) => {
+                  {routes.map(({ entry, route, runnerLabel }, index) => {
                     const before = refreshResult?.previousCards[index];
                     const flipping = !!before && before.entry.image !== entry.image;
                     const isNew = newCovers?.has(entry.image);
@@ -348,7 +359,7 @@ export default function RunSceneContentView({ scene, reduceMotion, scenePickerOp
                     return (
                       <li key={entry.image} data-flipping={flipping || undefined} data-new-route={isNew || undefined}
                         style={flipping ? { '--reveal-delay': `${revealDelay}ms` } as CSSProperties : undefined}>
-                        <SceneRouteButton entry={entry} route={route} previous={flipping ? before : undefined} showMetrics
+                        <SceneRouteButton entry={entry} route={route} previous={flipping ? before : undefined} runnerLabel={runnerLabel}
                           priority={index < 3} isNew={isNew} onClick={() => {
                             onScrollTopChange(scrollRegion.current?.scrollTop ?? 0);
                             onRouteClick(entry, route);

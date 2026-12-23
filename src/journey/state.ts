@@ -1,4 +1,4 @@
-import { getJourneyCity, getJourneyDestination, getJourneyRoute, hasPublishedCityRoutes, JOURNEY_CITIES, JOURNEY_SEQUENCE } from './data';
+import { getJourneyCity, getJourneyDestination, getJourneyRoute, hasPublishedCityRoutes, JOURNEY_CITIES, JOURNEY_SEQUENCE, WORLD_COUNTRY_COUNT } from './data';
 import { getCityRouteSequence } from './routeList';
 import type {
   CityJourneyStatus,
@@ -250,7 +250,7 @@ export const getJourneyTotals = (state: JourneyState) => ({
   discoveredSpots: state.discoveredSpotKeys.length
 });
 
-export const COUNTRY_LEVEL_CAP = 195;
+export const COUNTRY_LEVEL_CAP = WORLD_COUNTRY_COUNT;
 
 export const getCountryLevelProgress = (state: JourneyState) => {
   const completedCountryNames = new Set(

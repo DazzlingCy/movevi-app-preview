@@ -120,6 +120,7 @@ export const JOURNEY_SEQUENCE: readonly string[] = [
 ];
 const libraryById = new Map(JOURNEY_ROUTE_LIBRARY.map(city => [city.id, city]));
 export const JOURNEY_CITIES: JourneyCity[] = JOURNEY_SEQUENCE.map(id => libraryById.get(id)!);
+export const WORLD_COUNTRY_COUNT = 195;
 export const CITY_BY_ID = new Map(JOURNEY_CITIES.map(city => [city.id, city]));
 const destinationsByCountry = new Map(JOURNEY_CITIES.map(city => [city.countryCode, city]));
 

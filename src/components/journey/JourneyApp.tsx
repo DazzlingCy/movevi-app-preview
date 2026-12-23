@@ -9,9 +9,10 @@ import {
 } from 'lucide-react';
 import { CITIES, type CityData } from '../../data/cities';
 import { getRouteCover } from '../../data/routeCovers';
+import { getDemoRouteRunnerCount, getRouteRunners } from '../../data/routeRunners';
 import { CITY_PHOTOS } from '../../data/additionalPhotos';
 import { getCityRouteSequence } from '../../journey/routeList';
-import { getCityRouteReleaseDate, getJourneyCity, getJourneyRoute, hasPublishedCityRoutes, JOURNEY_CITIES as JOURNEY_CITY_SEQUENCE } from '../../journey/data';
+import { getCityRouteReleaseDate, getJourneyCity, getJourneyRoute, hasPublishedCityRoutes, JOURNEY_CITIES as JOURNEY_CITY_SEQUENCE, WORLD_COUNTRY_COUNT } from '../../journey/data';
 import {
   createPrototypeJourneyState, getNextCityIds, getCityPlanTotals, getCityStatus, isJourneyCityComplete,
   getCompletedRouteIds, getCountryLevelProgress, getJourneyTotals, getOpenRouteCount, getRouteStatus, journeyReducer
@@ -34,7 +35,7 @@ import { mileageGrantId, type MileageTarget } from '../../journey/mileageTeams';
 import { useMileageTeam, type MileageRunSession } from '../../journey/useMileageTeam';
 import { usePuzzleTeam } from '../../journey/usePuzzleTeam';
 import { getPuzzlePreviewMode } from '../../journey/puzzleDemo';
-import { getHomeCityAccess, getHomeCityList } from '../../journey/homeCities';
+import { getHomeCityAccess, getHomeCityList, publishedCountryCount } from '../../journey/homeCities';
 import { getCityRunners } from '../../journey/cityRunners';
 import { DailyGoalEditor, RunIcon } from './HomeRunElements';
 import WorldMap, { type WorldMapHandle } from './WorldMap';
@@ -157,6 +158,7 @@ const getRouteListOpenCount = (state: JourneyState, cityId: string) => {
   return getOpenRouteCount(completedCount);
 };
 
+const demoRunnerAvatars = getRouteRunners().avatars;
 const toLegacyRouteItem = (route: JourneyRoute, state: JourneyState, fromRecommendation = false): CityRouteListItem => {
   const status = getRouteStatus(state, route.cityId, route.id);
   return {
@@ -166,6 +168,8 @@ const toLegacyRouteItem = (route: JourneyRoute, state: JourneyState, fromRecomme
     duration: `${String(route.durationMinutes).padStart(2, '0')}:00`,
     calories: String(route.calories),
     rating: '4.8',
+    runnerCount: getDemoRouteRunnerCount(route.id),
+    runnerAvatars: demoRunnerAvatars,
     spots: route.landmarks.join(' — '),
     intro: route.description,
     isCompleted: status === 'completed',
@@ -176,7 +180,7 @@ const toLegacyRouteItem = (route: JourneyRoute, state: JourneyState, fromRecomme
 const toSceneRouteItem = (route: JourneyRoute, scene: SceneContent, state: JourneyState): CityRouteListItem => ({
   ...toLegacyRouteItem(route, state, true),
   coverImage: runSceneImage(scene),
-  ...(scene.preview ? { rating: '暂无', runnerCount: 0 } : {}),
+  ...(scene.preview ? { rating: '暂无', runnerAvatars: [] } : {}),
 });
 
 function TreadmillIcon({ connected = true }: { connected?: boolean }) {
@@ -517,10 +521,16 @@ function HomePage({ state, city, covered, mapView, overview, onOverviewChange, o
         <section className={homeStyles.sheet} aria-labelledby="home-city-title" aria-roledescription={showGrid ? undefined : '轮播'}
           data-grid={showGrid || undefined} data-reduced-motion={controls.reduceMotion || undefined}>
           <header ref={headingRef} className={homeStyles.heading}>
-            <h1 id="home-city-title">全球城市</h1>
-            {onChooseNext ? (
+            <div className={homeStyles.cityHeading}>
+              <h1 id="home-city-title">全球城市</h1>
+              <span className={homeStyles.countryCount}>
+                <span className="sr-only">已上线国家</span>
+                <strong>{publishedCountryCount}</strong>/{WORLD_COUNTRY_COUNT}
+              </span>
+            </div>
+            {onChooseNext && (
               <button type="button" className={homeStyles.chooseNext} onClick={onChooseNext}>选择下一站<ChevronRight aria-hidden="true" /></button>
-            ) : <span className={homeStyles.cityCount} aria-hidden={!showGrid} aria-live="polite">共 {visibleCards.length} 座</span>}
+            )}
             <div className={homeStyles.cityTools}>
               <button type="button" className={homeStyles.recenter} aria-label="定位到当前城市" aria-controls="home-city-list"
                 onClick={() => mapRef.current?.recenter()}><LocateFixed aria-hidden="true" /></button>

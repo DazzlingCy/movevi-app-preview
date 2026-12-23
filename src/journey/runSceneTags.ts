@@ -254,10 +254,10 @@ export const RUN_SCENE_TAG_GROUPS = TAG_GROUPS.map(group => ({
 }));
 
 export const RUN_SCENE_SIDEBAR_TAGS = ([
-  { key: 'purpose:改善久坐状态', label: '改善久坐', cover: 'desk-break', hue: 135, description: '起身走走，舒展肩背' },
-  { key: 'lifestyle:周末居家', label: '周末居家', cover: 'weekend-at-home', hue: 30, description: '在家动一动，轻松过周末' },
-  { key: 'training:坡度训练', label: '坡度训练', cover: 'incline-training', hue: 205, description: '迎坡而上，提升耐力' },
-] satisfies { key: RunSceneTagKey; label: string; cover: RunSceneArtwork; hue: number; description: string }[]).map(tag => ({
+  { key: 'purpose:改善久坐状态', label: '改善久坐', cover: 'desk-break', hue: 135, description: '起身走走，舒展肩背', demoRunnerCount: 12836 },
+  { key: 'lifestyle:周末居家', label: '周末居家', cover: 'weekend-at-home', hue: 30, description: '在家动一动，轻松过周末', demoRunnerCount: 9624 },
+  { key: 'training:坡度训练', label: '坡度训练', cover: 'incline-training', hue: 205, description: '迎坡而上，提升耐力', demoRunnerCount: 7651 },
+] satisfies { key: RunSceneTagKey; label: string; cover: RunSceneArtwork; hue: number; description: string; demoRunnerCount: number }[]).map(tag => ({
   ...tag,
   mode: getTagMode(tag.key, tag.label),
 }));

@@ -30,7 +30,7 @@ const drawCost = MEDAL_LOTTERY_DRAW_COST.toLocaleString('zh-CN');
 const stepItems = [
   { description: '跑完路线，获得景点勋章', action: '去跑步' },
   { description: `每枚勋章可兑换 ${medalValue} 金币`, action: '兑换金币' },
-  { description: `消耗 ${drawCost} 金币抽一次现金红包`, action: '去抽奖' },
+  { description: `消耗 ${drawCost} 金币抽一次现金红包`, action: '去抽奖', primary: true },
   { description: '前往「我的钱包」提现', action: '去提现' },
 ];
 
@@ -202,12 +202,12 @@ export default function MedalLotteryView({
             <section className={styles.panel} aria-labelledby={heading('steps')}>
               <div className={styles.sectionHeading}><h2 id={heading('steps')}>参与步骤</h2></div>
               <ol className={styles.steps}>
-                {stepItems.map(({ description, action }, index) => (
+                {stepItems.map(({ description, action, primary }, index) => (
                   <li key={action}>
                     <span className={styles.stepNumber} aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
                     <div className={styles.stepBody}>
                       <p>{description}</p>
-                      <button type="button" className={styles.primary} onClick={stepActions[index]}>{action}</button>
+                      <button type="button" className={primary ? styles.primary : styles.secondary} onClick={stepActions[index]}>{action}</button>
                     </div>
                   </li>
                 ))}
